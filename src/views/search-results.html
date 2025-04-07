@@ -1,0 +1,64 @@
+{% extends "layout.html" %}
+  
+
+{% set pageId = "page-search-results" %}
+
+{% block title %}
+    <title>Resultado da pesquisa</title>
+{% endblock title %}
+
+{% block styles %}
+    <link rel="stylesheet" href="styles/search-results.css">
+{% endblock styles %}
+
+{% block content %}
+    {% include "partials/page-header.html"%}
+
+    <a href="https://loja.rt166cervejaria.com.br/american-light-lager">
+    <div style="display: flex; width: 100%; gap: 0; margin-bottom: 20px;">
+        <img src="https://www.blackrun.com.br/wp-content/uploads/2025/01/propaganda_1rt166.jpg" alt="Imagem 1" style="width: 50%; height: auto; object-fit: cover;">
+        <img src="https://www.blackrun.com.br/wp-content/uploads/2025/01/RT166.banner608x1842.jpg" alt="Imagem 2" style="width: 50%; height: auto; object-fit: cover;">
+      </div>
+    </a>
+    <main>
+ 
+
+
+        <h1 class="negrito">Próximos Eventos</h1>
+
+    {% if total > 0 %}
+
+           <h4 class="negrito">
+            <strong>{{ total }} pontos </strong>
+            encontrados
+        </h4>
+
+        <div class="cards">
+
+           {% for place in places %}
+
+                <div class="card">
+                    <img src="{{ place.image }}" alt="{{ place.name }}">
+                    <h1>{{ place.name }}</h1>
+                    <h3>{{ place.items }}</h3>
+                    <p>
+                        {{ place.city }}, {{ place.state }}
+                        <br/>
+                        {{ place.address }}
+                        <br/>
+                        {{ place.address2 }}
+                    </p>
+                </div>
+
+           {% endfor %}
+
+        </div>
+
+    {%else%}
+
+        <h4><strong>Nenhum</strong> local encontrado </h4>
+
+    {% endif %}
+
+    </main>
+{% endblock content %}

@@ -1,0 +1,67 @@
+{% extends "layout.html" %}
+
+{% set pageId = "page-login" %}
+
+{% block title %}
+    <title>Login e Cadastro</title>
+{% endblock title %}
+
+{% block styles %}
+    <link rel="stylesheet" href="styles/create-point.css">
+    <link rel="stylesheet" href="styles/modal.css">
+{% endblock styles %}
+
+{% block content %}
+    {% include "partials/page-header.html" %}
+
+    <div class="form-wrapper">
+
+        <form action="/saveuser" method="POST" class="form-box">
+            <h1>Cadastro de Usuário</h1>
+
+            <div class="field">
+                <label for="name">Nome</label>
+                <input type="text" name="name" required />
+            </div>
+
+            <div class="field">
+                <label for="email">E-mail</label>
+                <input type="email" name="email" required />
+            </div>
+
+            <div class="field">
+                <label for="password">Senha</label>
+                <input type="password" name="password" required />
+            </div>
+
+            <button type="submit">Cadastrar</button>
+        </form>
+
+        <form action="/login" method="POST" class="form-box">
+            <h1>Login</h1>
+
+            <div class="field">
+                <label for="email">E-mail</label>
+                <input type="email" name="email" required />
+            </div>
+
+            <div class="field">
+                <label for="password">Senha</label>
+                <input type="password" name="password" required />
+            </div>
+
+            <button type="submit">Entrar</button>
+        </form>
+
+    </div>
+{% endblock content %}
+
+{% block modal %}
+    {% if userSaved %}
+        <div class="modal">Usuário cadastrado com sucesso!</div>
+    {% endif %}
+
+    {% if loginFailed %}
+        <div class="modal error">Login inválido! Tente novamente.</div>
+    {% endif %}
+{% endblock modal %}
