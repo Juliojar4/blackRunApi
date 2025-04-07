@@ -16,20 +16,25 @@ Este projeto é uma api moderno de vendas feito com **nodejs**, focado em perfor
 
 ```bash
 src/
-├── database/              # Imagens, ícones, fontes, estilos globais
-│   └── db.ts/              # Configuracao de Banco de dados Mysql ou Maria DB
-├── views/            # Interface basica para teste
-│   ├── partials/           # Partes da Interface basica para teste da API
-│   │   ├── modal.html/  # Barra Busca
-│   │   ├── page-header.html/    # Cabeçalho
-│   │   ├── point-created.html/  # Corridas Criadas
-│   └── create-point.html/           # Pagina Teste Para Cadastrar Nova Corrida
-│   └── index.html/           # Pagina Teste Inicial
-│   └── layout.html/           # Pagina Teste Layout
-│   └── login.html/           # Pagina Teste Login
-│   └── search-results.html/           # Pagina Teste Busca
-├── server.ts/             # API da Aplicação
-├── db.sql/             # Banco de Dados da Aplicação Rode Ele No Maria DB Para Criar o Banco de Dados
+├── types/                      # Pasta Configuração TypesScript
+│   └── express-session.d.ts/   # Sessão de Login da API
+├── database/                   # Imagens, ícones, fontes, estilos globais
+│   └── db.ts/                  # Configuracao de Banco de dados Mysql ou Maria DB
+├── views/                      # Interface basica para teste
+│   ├── partials/               # Partes da Interface basica para teste da API
+│   │   ├── modal.html/         # Barra Busca
+│   │   ├── page-header.html/   # Cabeçalho
+│   │   ├── point-created.html/ # Corridas Criadas
+│   └── create-point.html/      # Pagina Teste Para Cadastrar Nova Corrida
+│   └── index.html/             # Pagina Teste Inicial
+│   └── layout.html/            # Pagina Teste Layout
+│   └── login.html/             # Pagina Teste Login
+│   └── search-results.html/    # Pagina Teste Busca
+├── tsconfig.json/              # Configuracao do TypeScript
+├── server.ts/                  # API da Aplicação
+├── db.sql/                     # Banco de Dados da Aplicação Rode Ele No Maria DB Para Criar o Banco de Dados
+├── Insomnia_2025-04-07.yaml/   # Arquivo para importar testes da api que foram feitos no insominia
+
 ```
 
 ## ⚡️ Instalando Dependências do Projeto

@@ -1,0 +1,291 @@
+type: collection.insomnia.rest/5.0
+name: Black Run
+meta:
+  id: wrk_3bf7dee223b64b77a6dd0dbdb082d90e
+  created: 1744035209311
+  modified: 1744053176705
+collection:
+  - url: http://localhost:3000/api/eventos
+    name: Eventos Disponiveis
+    meta:
+      id: req_7d8cffbe81b04e70a93688223a0efc79
+      created: 1591123366881
+      modified: 1744058080863
+      isPrivate: false
+      sortKey: -1591366399688.1719
+    method: GET
+    body:
+      mimeType: application/json
+      text: |-
+        {
+        	 "email": "mercado@gmail.com",
+        	 "name": "Mercado do Ze",
+           "whatsapp": "67 99992-2323",
+           "latitude": -22.2333477,
+           "longitude": -54.8125523,
+           "city": "Dourados" ,
+           "uf": "MS",
+        	 "items": [
+        		6,3
+        	]
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/logout
+    name: Fazer Logout
+    meta:
+      id: req_927c0cb735064dfdb1852c18aa791c07
+      created: 1744053891861
+      modified: 1744058077404
+      isPrivate: false
+      sortKey: -1591366399687.7812
+    method: GET
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/search?search=itape
+    name: Barra de Busca
+    meta:
+      id: req_8c1a533523b44d369b56fc0bedb4fa96
+      created: 1744054068512
+      modified: 1744058074800
+      isPrivate: false
+      sortKey: -1591366399688.5625
+    method: GET
+    body:
+      mimeType: application/json
+      text: >
+        {
+          "image": "https://img.freepik.com/psd-gratuitas/ilustracao-de-renderizacao-3d-isolada-do-icone-do-google_47987-9777.jpg",
+          "name": "Ponto Teste",
+          "address": "Rua Exemplo",
+          "address2": "Complemento",
+          "state": "SP",
+          "city": "Itapetininga",
+          "items": "Lâmpadas, Pilhas"
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/savepoint
+    name: Cadastrar Evento
+    meta:
+      id: req_45759735eb364eabbbc9367a17cc348c
+      created: 1744054783985
+      modified: 1744058072742
+      isPrivate: false
+      sortKey: -1591366399690.125
+    method: POST
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "image": "https://meusite.com/imagem.jpg",
+          "name": "Eco Ponto",
+          "address": "Rua das Árvores",
+          "address2": "Sala 5",
+          "state": "SP",
+          "city": "Itapetininga",
+          "items": "Papelão, Vidro"
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/create-point
+    name: Acessar URL de Criar Eventos
+    meta:
+      id: req_d7dfd8576c0f45cdbcdddeaf8599bae5
+      created: 1744055908786
+      modified: 1744058069791
+      isPrivate: false
+      sortKey: -1591366399693.25
+    method: GET
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "image": "https://meusite.com/imagem.jpg",
+          "name": "Eco Ponto",
+          "address": "Rua das Árvores",
+          "address2": "Sala 5",
+          "state": "SP",
+          "city": "Itapetininga",
+          "items": "Papelão, Vidro"
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/login
+    name: Login
+    meta:
+      id: req_fe5b721d6b3c440f9abb50205e765029
+      created: 1744056135686
+      modified: 1744058067526
+      isPrivate: false
+      sortKey: -1591366399699.5
+    method: POST
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "email": "lluispaulop@gmail.com",
+          "password": "12345678"
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/saveuser
+    name: Criar Conta
+    meta:
+      id: req_4b52e1609da64da684f9963bb92e6756
+      created: 1744057190306
+      modified: 1744058064969
+      isPrivate: false
+      sortKey: -1591366399712
+    method: POST
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "name": "João da Silva",
+          "email": "joao@email.com",
+          "password": "minhasenha123"
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/login
+    name: Login
+    meta:
+      id: req_e11df64290e94aeea5274dafb3771edd
+      created: 1744057305669
+      modified: 1744058062744
+      isPrivate: false
+      sortKey: -1591366399737
+    method: GET
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api
+    name: Home
+    meta:
+      id: req_14a1ee615f6b4b4fb76493cceda6736b
+      created: 1744057835697
+      modified: 1744058060121
+      isPrivate: false
+      sortKey: -1591366399787
+    method: GET
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+cookieJar:
+  name: Default Jar
+  meta:
+    id: jar_2d4465a6b1674f5b8d78b80f311eb135
+    created: 1591105644259
+    modified: 1744058046718
+  cookies:
+    - key: connect.sid
+      value: s%3AbeoPkPYe64RDqK9DpUx60c8Ez0_Jk5je.k8OyDl9wJvrWrlwYtNpKvipdP%2FBCjH5LTgbbfmG4Ehw
+      domain: localhost
+      path: /
+      httpOnly: true
+      hostOnly: true
+      creation: 2025-04-07T20:03:12.171Z
+      lastAccessed: 2025-04-07T20:34:06.717Z
+      id: 07dde319-2045-41aa-be4d-e172a54e4e28
+environments:
+  name: Base Environment
+  meta:
+    id: env_f4733ed558c04e35ab676d2a0a9c47de
+    created: 1591105644240
+    modified: 1591105644240
+    isPrivate: false
