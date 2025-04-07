@@ -10,7 +10,8 @@
     "express-session": "^1.18.1",
     "mysql2": "^3.14.0",
     "nunjucks": "^3.2.1",
-    "sqlite3": "^5.1.7"
+    "sqlite3": "^5.1.7",
+    "stack": "^0.1.0"
   },
   "devDependencies": {
     "@types/bcrypt": "^5.0.2",

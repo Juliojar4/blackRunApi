@@ -6,14 +6,21 @@ import nunjucks from "nunjucks"
 import db from "./database/db"
 import { QueryError } from "mysql2"
 
+
+
 const server = express()
 
 // Configurar sessão
 server.use(session({
-    secret: "blackrun_seguro",
+    secret: "blackrun_seguro", // Substitua por uma string segura e armazene-a em variáveis de ambiente
     resave: false,
-    saveUninitialized: false
-}))
+    saveUninitialized: false,
+    cookie: {
+        secure: false, // Altere para true se estiver usando HTTPS
+        httpOnly: true,
+        maxAge: 1000 * 60 * 60 * 24 // 1 dia
+    }
+}));
 
 // Middleware de proteção
 function checkAuth(req: Request, res: Response, next: NextFunction) {
@@ -22,6 +29,7 @@ function checkAuth(req: Request, res: Response, next: NextFunction) {
     }
     res.redirect("/login")
 }
+
 
 // Configurar pasta pública
 server.use(express.static("public"))
@@ -49,68 +57,72 @@ server.get("/login", (req: Request, res: Response) => {
 })
 
 //comentei pois quebrou dps que atualizei de js para typescript preciso refazer o criacao de conta e login feito para typescript
-// server.post("/saveuser", async (req: Request, res: Response): Promise<void> => {
-//     const { name, email, password } = req.body
+server.post("/saveuser", async (req: Request, res: Response): Promise<void> => {
+    const { name, email, password } = req.body
 
-//     try {
-//         const hashedPassword = await bcrypt.hash(password, 10)
+    try {
+        const hashedPassword = await bcrypt.hash(password, 10)
 
-//         const query = `
-//             INSERT INTO users (
-//                 name,
-//                 email,
-//                 password
-//             ) VALUES (?, ?, ?);
-//         `
+        const query = `
+            INSERT INTO users (
+                name,
+                email,
+                password
+            ) VALUES (?, ?, ?);
+        `
 
-//         const values = [name, email, hashedPassword]
+        const values = [name, email, hashedPassword]
 
-//         db.query(query, values, (err: QueryError | null) => {
-//             if (err) {
-//                 console.log(err)
-//                 return res.send("Erro ao cadastrar o usuário")
-//             }
+        db.query(query, values, (err: QueryError | null) => {
+            if (err) {
+                console.log("Erro ao cadastrar:", err)
+                return res.send("Erro ao cadastrar o usuário")
+            }
 
-//             console.log("Usuário cadastrado com sucesso!")
-//             return res.render("login.html", { userSaved: true })
-//         })
-//     } catch (error) {
-//         console.log(error)
-//         return res.send("Erro interno ao cadastrar")
-//     }
-// })
+            console.log("Usuário cadastrado com sucesso!")
+            return res.render("login.html", { userSaved: true })
+        })
+    } catch (error) {
+        console.log("Erro interno:", error)
+        res.send("Erro interno ao cadastrar")
+    }
+})
 
-// server.post("/login", async (req: Request, res: Response) => {
-//     const { email, password } = req.body
+server.post("/login", async (req: Request, res: Response): Promise<void> => {
+    const { email, password } = req.body;
 
-//     try {
-//         const rows: any[] = await new Promise((resolve, reject) => {
-//             db.query("SELECT * FROM users WHERE email = ?", [email], (err, results) => {
-//                 if (err) return reject(err)
-//                 resolve(results)
-//             })
-//         })
+    try {
+        const query = "SELECT * FROM users WHERE email = ?";
+        db.query(query, [email], async (err: QueryError | null, results: any[]) => {
+            if (err) {
+                console.error("Erro na consulta:", err);
+                return res.status(500).send("Erro ao tentar fazer login");
+            }
 
-//         if (rows.length === 0) {
-//             return res.render("login.html", { loginFailed: true })
-//         }
+            if (results.length === 0) {
+                return res.status(401).send("Usuário não encontrado");
+            }
 
-//         const user = rows[0]
-//         const match = await bcrypt.compare(password, user.password)
+            const user = results[0];
+            const match = await bcrypt.compare(password, user.password);
 
-//         if (!match) {
-//             return res.render("login.html", { loginFailed: true })
-//         }
+            if (!match) {
+                return res.status(401).send("Senha incorreta");
+            }
 
-//         (req.session as any).userId = user.id
-//         (req.session as any).userName = user.name
+            // ✅ Salvar dados na sessão
+            (req.session as any).userId = user.id;
+            (req.session as any).userName = user.name;
 
-//         return res.redirect("/create-point")
-//     } catch (err) {
-//         console.error("Erro no login:", err)
-//         return res.render("login.html", { loginFailed: true })
-//     }
-// })
+            console.log("Login realizado com sucesso!");
+            return res.redirect('/');
+        });
+    } catch (error) {
+        console.error("Erro interno no login:", error);
+        res.status(500).send("Erro interno ao fazer login");
+    }
+});
+
 
 
 
@@ -206,6 +218,7 @@ server.get("/eventos", (req: Request, res: Response) => {
         return res.render("search-results.html", { places: rows, total: total })
     })
 })
+
 
 // Inicializa o servidor
 server.listen(3000, () => {
