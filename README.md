@@ -1,40 +1,41 @@
-# BLACKRUN API NODEJS
-instalar dependencias
-npm install
+# 🧾 API Blackrun – NodeJS
 
-criar banco de dados no mariadb ou mysql 
+Este projeto é uma api moderno de vendas feito com **nodejs**, focado em performance, escalabilidade e organização. Ele utiliza uma arquitetura de pastas baseada em **domínios (features)**, seguindo as melhores práticas de desenvolvimento backend.
 
--- Copiando estrutura do banco de dados para blackrun
-CREATE DATABASE IF NOT EXISTS `blackrun` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci */;
-USE `blackrun`;
+## 🚀 Tecnologias
 
--- Copiando estrutura para tabela blackrun.places
-CREATE TABLE IF NOT EXISTS `places` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `image` text DEFAULT NULL,
-  `name` varchar(100) DEFAULT NULL,
-  `address` varchar(100) DEFAULT NULL,
-  `address2` varchar(100) DEFAULT NULL,
-  `state` varchar(100) DEFAULT NULL,
-  `city` varchar(100) DEFAULT NULL,
-  `items` text DEFAULT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+- [Nodejs](https://nodejs.org/en/)
+- [Maria DB](https://mariadb.org/)
 
--- Copiando estrutura para tabela blackrun.users
-CREATE TABLE IF NOT EXISTS `users` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `name` varchar(100) NOT NULL,
-  `email` varchar(255) NOT NULL,
-  `password` varchar(255) NOT NULL,
-  `created_at` datetime DEFAULT current_timestamp(),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `email` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+---
 
-conectar banco de dados editando o arquivo e pondo seus dados
-src/database/db.js
+## 📁 Estrutura de Pastas
 
-rodar api 
-npm start# BlackRunAPI
-# BlackRunAPI
+```bash
+src/
+├── database/              # Imagens, ícones, fontes, estilos globais
+│   └── db.js/              # Configuracao de Banco de dados Mysql ou Maria DB
+├── views/            # Interface basica para teste
+│   ├── partials/           # Partes da Interface basica para teste da API
+│   │   ├── modal.html/  # Barra Busca
+│   │   ├── page-header.html/    # Cabeçalho
+│   │   ├── point-created.html/  # Corridas Criadas
+│   └── create-point.html/           # Pagina Teste Para Cadastrar Nova Corrida
+│   └── index.html/           # Pagina Teste Inicial
+│   └── layout.html/           # Pagina Teste Layout
+│   └── login.html/           # Pagina Teste Login
+│   └── search-results.html/           # Pagina Teste Busca
+├── server.js/             # API da Aplicação
+```
+
+## ⚡️ Instalando Dependências do Projeto
+
+- [Yarn]
+
+Para iniciar o Projeto local:
+    yarn install
+    yarn start
+
+Extensões necessárias:
+    ESLint
+    Prettier ESLint
