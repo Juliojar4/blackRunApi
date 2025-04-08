@@ -97,7 +97,7 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/savepoint
+  - url: http://localhost:3000/api/saveproduto
     name: Cadastrar Evento
     meta:
       id: req_45759735eb364eabbbc9367a17cc348c
