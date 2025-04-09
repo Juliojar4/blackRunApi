@@ -97,7 +97,7 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/saveproduto
+  - url: http://localhost:3000/api/savepoint
     name: Cadastrar Evento
     meta:
       id: req_45759735eb364eabbbc9367a17cc348c
@@ -248,7 +248,7 @@ collection:
     meta:
       id: req_14a1ee615f6b4b4fb76493cceda6736b
       created: 1744057835697
-      modified: 1744058060121
+      modified: 1744058241156
       isPrivate: false
       sortKey: -1591366399787
     method: GET
@@ -271,17 +271,24 @@ cookieJar:
   meta:
     id: jar_2d4465a6b1674f5b8d78b80f311eb135
     created: 1591105644259
-    modified: 1744058046718
+    modified: 1744217461120
   cookies:
     - key: connect.sid
-      value: s%3AbeoPkPYe64RDqK9DpUx60c8Ez0_Jk5je.k8OyDl9wJvrWrlwYtNpKvipdP%2FBCjH5LTgbbfmG4Ehw
+      value: s%3AseREufqZPKNo2J_ij54aq2uuVFqkpOT8.UXiDJjSsx5KMA2iIfmAw5pVlLbU4owkWXqDwZRENAMA
       domain: localhost
       path: /
       httpOnly: true
       hostOnly: true
       creation: 2025-04-07T20:03:12.171Z
-      lastAccessed: 2025-04-07T20:34:06.717Z
-      id: 07dde319-2045-41aa-be4d-e172a54e4e28
+      lastAccessed: 2025-04-09T16:50:41.964Z
+      id: 83dfad29-5fd7-400b-bf4a-3b74bd4ef437
+    - key: token
+      domain: localhost
+      path: /
+      hostOnly: true
+      creation: 2025-04-09T16:50:41.962Z
+      lastAccessed: 2025-04-09T16:51:01.120Z
+      id: 2eecf34a-0969-4a97-a898-6aaf912be41c
 environments:
   name: Base Environment
   meta:
