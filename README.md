@@ -7,6 +7,8 @@ Este projeto é uma api moderno de vendas feito com **nodejs**, focado em perfor
 - [Nodejs](https://nodejs.org/en/)
 - [Typescript](https://www.typescriptlang.org/)
 - [Maria DB](https://mariadb.org/)
+- [Http Errors](https://www.npmjs.com/package/http-errors/)
+
 
 
 
@@ -20,11 +22,16 @@ src/
 │   └── express-session.d.ts/   # Sessão de Login da API
 ├── database/                   # Imagens, ícones, fontes, estilos globais
 │   └── db.ts/                  # Configuracao de Banco de dados Mysql ou Maria DB
+│   └── db.sql/                  # Exemplo de Banco de Dados Para Rodar API
+├── middlewares                      # Pasta de Controle de autenticacao nivel de acesso e tratativa de erros
+│   ├── checkAuth.ts/        # Checar Autenticacao
+│   ├── checkRole.ts/           # Checar Nivel de Acesso
+│   ├── errorHandler.ts/        # Tratativa de Erros
+├── routes/                      # Rotas
+│   ├── apiRoutes.ts/               # Rotas Json
+│   ├── htmlRoutes/               # Rotas Html e so para teste 
 ├── views/                      # Interface basica para teste
 │   ├── partials/               # Partes da Interface basica para teste da API
-│   │   ├── modal.html/         # Barra Busca
-│   │   ├── page-header.html/   # Cabeçalho
-│   │   ├── point-created.html/ # Corridas Criadas
 │   └── create-point.html/      # Pagina Teste Para Cadastrar Nova Corrida
 │   └── index.html/             # Pagina Teste Inicial
 │   └── layout.html/            # Pagina Teste Layout

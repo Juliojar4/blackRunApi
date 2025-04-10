@@ -1,90 +1,26 @@
 import express, { Request, Response, NextFunction } from "express";
+import createError from 'http-errors';
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import db from "../database/db";
 import { QueryError } from "mysql2";
-import { ResultSetHeader } from 'mysql2';
+import dotenv from 'dotenv';
+
+dotenv.config();
 
 
 const router = express.Router();
-const JWT_SECRET = "blackrun_jwt_super_seguro";
+const JWT_SECRET = process.env.JWT_SECRET || "blackrun";
 
-// Middleware de autenticação
-function checkAuth(req: Request, res: Response, next: NextFunction): void {
-    const authHeader = req.headers["authorization"];
-    const cookieToken = req.cookies?.token;
-
-    let token: string | undefined;
-
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-        token = authHeader.split(" ")[1];
-    } else if (cookieToken) {
-        token = cookieToken;
-    }
-
-    const isApi = req.originalUrl.startsWith("/api");
-
-    if (!token) {
-        if (isApi) {
-            res.status(401).json({ error: "Token não fornecido" });
-        } else {
-            res.redirect("/login");
-        }
-        return; // 👈 Importante! Evita continuar
-    }
-
-    jwt.verify(token, JWT_SECRET, (err, decoded) => {
-        if (err) {
-            if (isApi) {
-                res.status(403).json({ error: "Token inválido" });
-            } else {
-                res.redirect("/login");
-            }
-            return; // 👈 Outro return necessário
-        }
-
-        (req as any).user = decoded;
-        (req.session as any).userId = (decoded as any).id;
-        next(); // 👈 Só chega aqui se o token for válido
-    });
-}
 
 // Rotas
-
-// Teste básico
 router.get("/", (req: Request, res: Response) => {
     const userName = (req.session as any).userName || null;
     res.json({ title: "Blackrun", userName });
 });
 
-// // Registro Basico
-// router.post("/saveuser", async (req: Request, res: Response): Promise<void> => {
-//     const { name, email, password } = req.body;
-//     if (!name || !email || !password) {
-//         res.status(400).json({ error: "Todos os campos são obrigatórios." });
-//         return;
-//     }
-
-//     try {
-//         const hashedPassword = await bcrypt.hash(password, 10);
-//         const query = "INSERT INTO users (name, email, password) VALUES (?, ?, ?)";
-//         const values = [name, email, hashedPassword];
-
-//         db.query(query, values, (err: QueryError | null) => {
-//             if (err) {
-//                 console.error("Erro ao cadastrar:", err);
-//                 res.status(500).json({ error: "Erro ao cadastrar o usuário." });
-//                 return;
-//             }
-//             res.status(201).json({ message: "Usuário cadastrado com sucesso!" });
-//         });
-//     } catch (error) {
-//         res.status(500).json({ error: "Erro interno ao cadastrar." });
-//     }
-// });
-
 // Registro Completo
-router.post("/saveuser", async (req: Request, res: Response): Promise<void> => {
+router.post("/novousuario", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const {
         name,
         email,
@@ -112,7 +48,7 @@ router.post("/saveuser", async (req: Request, res: Response): Promise<void> => {
 
     const userRole = "usuario"; // 👈 sempre será usuário por padrão
 
-    // Parse do nascimento (sem verificação de idade)
+    // Parse do nascimento (não verifica idade, apenas parseia a data)
     let birthDate: Date | null = null;
     if (typeof datanascimento === "string" && /^\d{4}-\d{2}-\d{2}$/.test(datanascimento)) {
         birthDate = new Date(datanascimento);
@@ -133,81 +69,131 @@ router.post("/saveuser", async (req: Request, res: Response): Promise<void> => {
         !telefoneRegex.test(telefone.toString()) ||
         !telefoneRegex.test(contatoemergencia.toString()) ||
         !nomecontatodeemergencia || nomecontatodeemergencia.length < 3 || nomecontatodeemergencia.length > 50 ||
-        !birthDate || isNaN(birthDate.getTime()) ||
+        !birthDate || // Não valida idade, apenas permite qualquer data válida de nascimento
         !["Masculino", "Feminino"].includes(sexo) || // 👈 só 2 gêneros agora
         typeof aceitarecebermkt !== "boolean"
     ) {
-        res.status(400).json({ error: "Dados inválidos ou incompletos." });
-        return;
+        return next(createError(400, "Dados inválidos ou incompletos."));
     }
 
     try {
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        const query = `
-            INSERT INTO users (
-                name, email, password, endereco, numerocasa, bairro, cep,
-                cidade, estado, pais, telefone, contatoemergencia,
-                nomecontatodeemergencia, datanascimento, sexo, aceitarecebermkt, role
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `;
-
-        const values = [
-            name, email, hashedPassword, endereco, numerocasa, bairro, cep,
-            cidade, estado.toUpperCase(), pais, telefone, contatoemergencia,
-            nomecontatodeemergencia, datanascimento, sexo, aceitarecebermkt, userRole
-        ];
-
-        db.query(query, values, (err: QueryError | null) => {
+        // Primeiro, verificar se o email já existe
+        const checkEmailQuery = "SELECT id FROM users WHERE email = ?";
+        db.query(checkEmailQuery, [email], (err: QueryError | null, result: any) => {
             if (err) {
-                console.error("Erro ao cadastrar:", err);
-                res.status(500).json({ error: "Erro ao cadastrar o usuário." });
-                return;
+                console.error("Erro ao verificar email:", err);
+                return next(createError(500, "Erro ao verificar email."));
             }
 
-            res.status(201).json({ message: "Usuário cadastrado com sucesso!" });
+            if (result.length > 0) {
+                // Email já existe, retorna erro 409
+                return next(createError(409, "Email já cadastrado. Tente outro."));
+            }
+
+            // Se o email não existir, continuar com a criação do usuário
+            const hashedPassword = bcrypt.hashSync(password, 10);
+
+            const query = `
+                INSERT INTO users (
+                    name, email, password, endereco, numerocasa, bairro, cep,
+                    cidade, estado, pais, telefone, contatoemergencia,
+                    nomecontatodeemergencia, datanascimento, sexo, aceitarecebermkt, role
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `;
+
+            const values = [
+                name, email, hashedPassword, endereco, numerocasa, bairro, cep,
+                cidade, estado.toUpperCase(), pais, telefone, contatoemergencia,
+                nomecontatodeemergencia, datanascimento, sexo, aceitarecebermkt, userRole
+            ];
+
+            db.query(query, values, (err: QueryError | null) => {
+                if (err) {
+                    console.error("Erro ao cadastrar:", err);
+                    return next(createError(500, "Erro ao cadastrar o usuário."));
+                }
+
+                // Imprimir mensagem no terminal quando o usuário for criado com sucesso
+                console.log(`Novo usuário criado: ${name} - Email: ${email}`);
+
+                res.status(201).json({ message: "Usuário cadastrado com sucesso!" });
+            });
         });
     } catch (error) {
         console.error("Erro interno:", error);
-        res.status(500).json({ error: "Erro interno ao cadastrar." });
+        return next(createError(500, "Erro interno ao cadastrar."));
     }
 });
 
 
 
 // Login
-router.post("/login", async (req: Request, res: Response) => {
+router.post("/login", async (req: Request, res: Response, next: NextFunction) => {
     const { email, password } = req.body;
 
     try {
-        db.query("SELECT * FROM users WHERE email = ?", [email], async (err: QueryError | null, results: any[]) => {
-            if (err) return res.status(500).json({ error: "Erro ao tentar fazer login" });
-            if (results.length === 0) return res.status(401).json({ error: "Usuário não encontrado" });
+        // Verifica se o email e senha foram fornecidos
+        if (!email || !password) {
+            return next(createError(400, "Email e senha são obrigatórios"));
+        }
 
-            const user = results[0];
-            const match = await bcrypt.compare(password, user.password);
-            if (!match) return res.status(401).json({ error: "Senha incorreta" });
+        // Consulta ao banco de dados para verificar o usuário
+        const query = "SELECT * FROM users WHERE email = ?";
+        const [results]: any[] = await db.promise().query(query, [email]);
 
-            // Adiciona o role no payload do JWT
-            const token = jwt.sign({ 
-                id: user.id, 
+        if (results.length === 0) {
+            return next(createError(401, "Verifique seus dados"));
+        }
+
+        const user = results[0];
+
+        // Verificação da senha
+        const match = await bcrypt.compare(password, user.password);
+        if (!match) {
+            return next(createError(401, "Senha incorreta"));
+        }
+
+        // Criação do token JWT
+        const token = jwt.sign(
+            {
+                id: user.id,
                 name: user.name,
-                role: user.role // Aqui você está incluindo o role do usuário no token
-            }, JWT_SECRET, { expiresIn: "1d" });
+                role: user.role
+            },
+            JWT_SECRET,  // Utilizando a variável do .env
+            { expiresIn: "1d" }
+        );
 
-            (req.session as any).userId = user.id;
-            (req.session as any).userName = user.name;
+        // Configuração da sessão
+        (req.session as any).userId = user.id;
+        (req.session as any).userName = user.name;
 
-            res.cookie("token", token, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                maxAge: 24 * 60 * 60 * 1000 // 1 dia
-            });
-
-            res.json({ message: "Login realizado com sucesso", token, user: { id: user.id, name: user.name, role: user.role } });
+        // Configuração do cookie
+        res.cookie("token", token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            maxAge: 24 * 60 * 60 * 1000 // 1 dia
         });
-    } catch (error) {
-        res.status(500).json({ error: "Erro interno ao fazer login" });
+
+        // Resposta com sucesso
+        res.json({
+            message: "Login realizado com sucesso",
+            token,
+            user: {
+                id: user.id,
+                name: user.name,
+                role: user.role
+            }
+        });
+    } catch (error: any) {
+        // Caso o erro seja gerado pelo createError, passa para o next
+        if (error.status) {
+            return next(error);
+        }
+
+        // Caso seja um erro inesperado, retorna erro genérico 500
+        console.error(error); // Log do erro para depuração
+        return next(createError(500, "Erro interno ao fazer login"));
     }
 });
 
@@ -231,36 +217,8 @@ router.get("/eventos", (req: Request, res: Response) => {
     });
 });
 
-// Criar evento simples
-// router.post("/savepoint", async (req: Request, res: Response): Promise<void> => {
-//     const { image, name, address, address2, state, city, items } = req.body;
-
-//     if (!image || !name || !address || !state || !city || !items) {
-//         res.status(400).json({ error: "Preencha todos os campos obrigatórios." });
-//         return;
-//     }
-
-//     const query = `
-//         INSERT INTO places (image, name, address, address2, state, city, items)
-//         VALUES (?, ?, ?, ?, ?, ?, ?)
-//     `;
-//     const values = [image, name, address, address2 || "", state, city, items];
-
-//     try {
-//         db.query(query, values, (err: QueryError | null) => {
-//             if (err) {
-//                 res.status(500).json({ error: "Erro ao cadastrar o evento" });
-//                 return;
-//             }
-//             res.status(201).json({ message: "Evento cadastrado com sucesso" });
-//         });
-//     } catch (error) {
-//         res.status(500).json({ error: "Erro interno ao salvar evento" });
-//     }
-// });
-
 //savepoint completo
-router.post("/novoevento", async (req: Request, res: Response): Promise<void> => {
+router.post("/novoevento", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     // 🔒 1. Verificar autenticação
     const authHeader = req.headers["authorization"];
     const cookieToken = req.cookies?.token;
@@ -274,22 +232,20 @@ router.post("/novoevento", async (req: Request, res: Response): Promise<void> =>
     }
 
     if (!token) {
-        res.status(401).json({ error: "Token não fornecido" });
-        return;
+        return next(createError(401, "Token não fornecido"));
     }
 
     let decoded: any;
     try {
+        // Verifica se o token é válido
         decoded = jwt.verify(token, JWT_SECRET);
     } catch (err) {
-        res.status(403).json({ error: "Token inválido" });
-        return;
+        return next(createError(403, "Token inválido"));
     }
 
     // 🔐 2. Verificar se o role permite criar evento
     if (!["admin", "donodevento"].includes(decoded.role)) {
-        res.status(403).json({ error: "Permissão insuficiente para criar eventos." });
-        return;
+        return next(createError(403, "Permissão insuficiente para criar eventos."));
     }
 
     // ✅ 3. Prosseguir com criação do evento
@@ -326,8 +282,7 @@ router.post("/novoevento", async (req: Request, res: Response): Promise<void> =>
     console.log("📥 Dados recebidos:", req.body);
 
     if (!title || !start_date || !end_date || !modalities || modalities.length === 0) {
-        res.status(400).json({ error: "Preencha os campos obrigatórios: título, datas e ao menos uma modalidade." });
-        return;
+        return next(createError(400, "Preencha os campos obrigatórios: título, datas e ao menos uma modalidade."));
     }
 
     const eventQuery = `
@@ -376,8 +331,7 @@ router.post("/novoevento", async (req: Request, res: Response): Promise<void> =>
         db.query(eventQuery, eventValues, (err: QueryError | null, result: any) => {
             if (err) {
                 console.error("❌ Erro ao inserir evento:", err?.message || err);
-                res.status(500).json({ error: "Erro ao inserir evento" });
-                return;
+                return next(createError(500, "Erro ao inserir evento"));
             }
 
             const eventId = result.insertId;
@@ -432,18 +386,17 @@ router.post("/novoevento", async (req: Request, res: Response): Promise<void> =>
 
     } catch (error: any) {
         console.error("❌ Erro inesperado:", error.message);
-        res.status(500).json({ error: "Erro inesperado ao cadastrar evento" });
+        return next(createError(500, "Erro inesperado ao cadastrar evento"));
     }
 });
 
 
 //deletar evento
-router.delete("/delevento/:id", async (req: Request, res: Response): Promise<void> => {
+router.delete("/delevento/:id", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const eventId = parseInt(req.params.id);
 
     if (isNaN(eventId)) {
-        res.status(400).json({ error: "ID do evento inválido." });
-        return;
+        return next(createError(400, "ID do evento inválido."));
     }
 
     // 🔒 Verificar autenticação e autorização (role)
@@ -459,22 +412,22 @@ router.delete("/delevento/:id", async (req: Request, res: Response): Promise<voi
     }
 
     if (!token) {
-        res.status(401).json({ error: "Token não fornecido" });
-        return;
+        return next(createError(401, "Token não fornecido"));
     }
 
     let decoded: any;
     try {
-        decoded = jwt.verify(token, JWT_SECRET);
+        // Verifica se o token é válido
+        decoded = jwt.verify(token, JWT_SECRET);  // A chave secreta deve ser definida corretamente
     } catch (err) {
-        res.status(403).json({ error: "Token inválido" });
-        return;
+        // Se o token for inválido, retorna erro de autorização
+        return next(createError(403, "Token inválido"));
     }
 
     // 🔐 Verificar se o usuário tem o role necessário (admin ou dono do evento)
     if (!["admin", "donodevento"].includes(decoded.role)) {
-        res.status(403).json({ error: "Permissão insuficiente para deletar evento." });
-        return;
+        // Se o role do usuário não for autorizado, retorna um erro de permissão
+        return next(createError(403, "Permissão insuficiente para deletar evento."));
     }
 
     try {
@@ -511,8 +464,7 @@ router.delete("/delevento/:id", async (req: Request, res: Response): Promise<voi
                     console.error("❌ Erro ao deletar evento:", err.message);
                     reject(err);
                 } else if ((result as any).affectedRows === 0) {
-                    res.status(404).json({ error: "Evento não encontrado." });
-                    return;
+                    return next(createError(404, "Evento não encontrado."));
                 } else {
                     console.log("✅ Evento deletado com sucesso.");
                     resolve();
@@ -540,26 +492,9 @@ router.delete("/delevento/:id", async (req: Request, res: Response): Promise<voi
 
     } catch (error: any) {
         console.error("❌ Erro inesperado ao deletar evento:", error.message);
-        res.status(500).json({ error: "Erro inesperado ao deletar evento." });
+        return next(createError(500, "Erro inesperado ao deletar evento."));
     }
 });
-
-
-// Página de criar evento protegida
-router.get("/create-point", checkAuth, (req: Request, res: Response, next: NextFunction): void => {
-    const userId = (req.session as any).userId;
-
-    db.query("SELECT * FROM users WHERE id = ?", [userId], (err: QueryError | null, rows: any[]) => {
-        if (err || rows.length === 0) {
-            void res.status(404).json({ error: "Usuário não encontrado" });
-            return;
-        }
-
-        const user = rows[0];
-        void res.json({ userName: user.name, userId: user.id });
-    });
-});
-
 
 // Buscar por cidade
 router.get("/search", (req: Request, res: Response) => {
