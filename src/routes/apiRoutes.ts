@@ -6,8 +6,12 @@ import db from "../database/db";
 import { QueryError } from "mysql2";
 import dotenv from 'dotenv';
 
-import { convertToDatabaseFormat } from './../helpers/dateUtils';
+//middlewares
+import { checkAuth } from './../middlewares/checkAuth'; 
+import { checkRole } from './../middlewares/checkRole'; 
 
+//helpers
+import { formatDate } from './../helpers/dateUtils'; 
 dotenv.config();
 
 const router = express.Router();
@@ -23,59 +27,26 @@ router.get("/", (req: Request, res: Response) => {
 // Registro Completo
 router.post("/novousuario", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const {
-        name,
+        nome,
+        sobrenome,
         email,
-        password,
-        endereco,
-        numerocasa,
-        bairro,
-        cep,
-        cidade,
-        estado,
-        pais,
-        telefone,
-        contatoemergencia,
-        nomecontatodeemergencia,
-        datanascimento,
-        sexo,
-        aceitarecebermkt
+        senha
     } = req.body;
 
     // Regex e validações
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const senhaRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/;
-    const telefoneRegex = /^\d{10,11}$/;
-    const cepRegex = /^\d{8}$/;
 
-    const userRole = "usuario"; // 👈 sempre será usuário por padrão
-
-    // Parse do nascimento (converte de dd-mm-yyyy para yyyy-mm-dd usando a função de utilitário)
-    let birthDate: Date | null = null;
-    if (typeof datanascimento === "string" && /^\d{2}-\d{2}-\d{4}$/.test(datanascimento)) {
-        const mysqlFormattedDate = convertToDatabaseFormat(datanascimento); // Converte para yyyy-mm-dd
-        birthDate = new Date(mysqlFormattedDate);  // Cria o objeto Date com a data convertida
-    }
+    const userRole = "user"; // sempre será usuário por padrão
 
     // Validações
     if (
-        !name || name.length < 3 || name.length > 50 ||
+        !nome || nome.length < 3 || nome.length > 50 ||
+        !sobrenome || sobrenome.length < 3 || sobrenome.length > 50 ||
         !email || !emailRegex.test(email) || email.length < 5 || email.length > 100 ||
-        !password || !senhaRegex.test(password) ||
-        !endereco || endereco.length < 5 || endereco.length > 80 ||
-        !Number.isInteger(numerocasa) || numerocasa <= 0 || numerocasa > 99999 ||
-        !bairro || bairro.length < 3 || bairro.length > 50 ||
-        !cepRegex.test(cep.toString()) ||
-        !cidade || cidade.length < 2 || cidade.length > 50 ||
-        !estado || estado.length !== 2 ||
-        !pais || pais.length < 3 || pais.length > 50 ||
-        !telefoneRegex.test(telefone.toString()) ||
-        !telefoneRegex.test(contatoemergencia.toString()) ||
-        !nomecontatodeemergencia || nomecontatodeemergencia.length < 3 || nomecontatodeemergencia.length > 50 ||
-        !birthDate || // Não valida idade, apenas permite qualquer data válida de nascimento
-        !["Masculino", "Feminino"].includes(sexo) || // 👈 só 2 gêneros agora
-        typeof aceitarecebermkt !== "boolean"
+        !senha || !senhaRegex.test(senha)
     ) {
-        return next(createError(400, "Dados inválidos ou incompletos."));
+        return next(createError(400, "dados invalidos ou incompletos."));
     }
 
     try {
@@ -83,50 +54,265 @@ router.post("/novousuario", async (req: Request, res: Response, next: NextFuncti
         const checkEmailQuery = "SELECT id FROM users WHERE email = ?";
         db.query(checkEmailQuery, [email], (err: QueryError | null, result: any) => {
             if (err) {
-                console.error("Erro ao verificar email:", err);
-                return next(createError(500, "Erro ao verificar email."));
+                console.error("Error checking email:", err);
+                return next(createError(500, "erro checar se o email e valido."));
             }
 
             if (result.length > 0) {
-                // Email já existe, retorna erro 409
-                return next(createError(409, "Email já cadastrado. Tente outro."));
+                // Email already exists, return error 409
+                return next(createError(409, "Não foi possivel criar conta com esse email."));
             }
 
-            // Se o email não existir, continuar com a criação do usuário
-            const hashedPassword = bcrypt.hashSync(password, 10);
+            // If email does not exist, continue with user creation
+            const hashedPassword = bcrypt.hashSync(senha, 10);
 
             const query = `
                 INSERT INTO users (
-                    name, email, password, endereco, numerocasa, bairro, cep,
-                    cidade, estado, pais, telefone, contatoemergencia,
-                    nomecontatodeemergencia, datanascimento, sexo, aceitarecebermkt, role
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    first_name, last_name, email, password, role
+                ) VALUES (?, ?, ?, ?, ?)
             `;
 
             const values = [
-                name, email, hashedPassword, endereco, numerocasa, bairro, cep,
-                cidade, estado.toUpperCase(), pais, telefone, contatoemergencia,
-                nomecontatodeemergencia, birthDate.toISOString().split('T')[0],  // Passa para o formato yyyy-mm-dd
-                sexo, aceitarecebermkt, userRole
+                nome, sobrenome, email, hashedPassword, userRole
             ];
 
             db.query(query, values, (err: QueryError | null) => {
                 if (err) {
-                    console.error("Erro ao cadastrar:", err);
-                    return next(createError(500, "Erro ao cadastrar o usuário."));
+                    console.error("Error registering user:", err);
+                    return next(createError(500, "Error registering user."));
                 }
 
-                // Imprimir mensagem no terminal quando o usuário for criado com sucesso
-                console.log(`Novo usuário criado: ${name} - Email: ${email}`);
+                // Log message when user is created successfully
+                console.log(`Novo usuario criado: ${nome} ${sobrenome} - Email: ${email}`);
 
-                res.status(201).json({ message: "Usuário cadastrado com sucesso!" });
+                res.status(201).json({ message: "Usuario registrado com sucesso" });
             });
         });
     } catch (error) {
-        console.error("Erro interno:", error);
-        return next(createError(500, "Erro interno ao cadastrar."));
+        console.error("erro ao criar conta:", error);
+        return next(createError(500, "erro ao criar conta."));
     }
 });
+
+router.put("/usuario/:id", checkAuth, checkRole(["master", "admin", "donoevento", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const { id } = req.params;
+    const userId = (req as any).user.id; // Agora 'req.user' contém as informações do usuário decodificadas pelo middleware 'checkAuth'
+    const requesterRole = (req as any).user.role;
+
+    // Busca o usuário alvo
+    db.query("SELECT role FROM users WHERE id = ?", [id], async (err: QueryError | null, result: any[]) => {
+        if (err) return next(createError(500, "Erro ao verificar o cargo do usuário alvo"));
+        if (result.length === 0) return next(createError(404, "Usuário não encontrado"));
+
+        const targetRole = result[0].role;
+
+        // Regras de permissão
+        if (userId != id && requesterRole === "user") {
+            return next(createError(403, "Usuário comum só pode editar a própria conta."));
+        }
+
+        if (userId != id && requesterRole === "donoevento") {
+            return next(createError(403, "Donoevento só pode editar a própria conta."));
+        }
+
+        if (requesterRole === "admin" && ["admin", "master"].includes(targetRole)) {
+            return next(createError(403, "Admin não pode editar outro admin ou master."));
+        }
+
+        // Master pode tudo – sem bloqueio
+        // Prosseguir com a edição
+        const {
+            first_name, last_name, email, password, address,
+            house_number, neighborhood, postal_code, city,
+            state, country, phone, emergency_contact_phone,
+            emergency_contact_name, birth_date, gender, marketing_opt_in
+        } = req.body;
+
+        if (Object.keys(req.body).length === 0) {
+            return next(createError(400, "Pelo menos um campo precisa ser enviado para a edição"));
+        }
+
+        const senhaRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/;
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (
+            first_name && (first_name.length < 3 || first_name.length > 100) ||
+            last_name && (last_name.length < 3 || last_name.length > 100) ||
+            password && !senhaRegex.test(password) ||
+            email && !emailRegex.test(email)
+        ) {
+            return next(createError(400, "Dados inválidos ou incompletos."));
+        }
+
+        const hashedPassword = password ? bcrypt.hashSync(password, 10) : undefined;
+
+        // Proibido alterar esses campos
+        const camposProibidos = ['role', 'created_at', 'updated_at', 'updated_by'];
+        for (const campo of camposProibidos) {
+            if (req.body.hasOwnProperty(campo)) {
+                return next(createError(400, `O campo '${campo}' não pode ser alterado por esta rota.`));
+            }
+        }
+
+        const updateFields: any = {
+            first_name,
+            last_name,
+            password: hashedPassword,
+            email,
+            address,
+            house_number,
+            neighborhood,
+            postal_code,
+            city,
+            state,
+            country,
+            phone,
+            emergency_contact_phone,
+            emergency_contact_name,
+            birth_date,
+            gender,
+            marketing_opt_in,
+            updated_by: userId
+        };
+
+        const setValues = Object.entries(updateFields)
+            .filter(([_, value]) => value !== undefined && value !== null)
+            .map(([key]) => `${key} = ?`);
+
+        const userValues = Object.entries(updateFields)
+            .filter(([_, value]) => value !== undefined && value !== null)
+            .map(([_, value]) => value);
+
+        if (setValues.length === 0) {
+            return next(createError(400, "Nenhum campo válido fornecido para atualização."));
+        }
+
+        userValues.push(id);
+
+        const updateQuery = `
+            UPDATE users SET 
+            ${setValues.join(", ")}
+            WHERE id = ?
+        `;
+
+        db.query(updateQuery, userValues, (err: QueryError | null, result: any) => {
+            if (err) {
+                console.error("Erro ao atualizar usuário:", err.message);
+                return next(createError(500, "Erro ao atualizar usuário"));
+            }
+
+            if (result.affectedRows === 0) {
+                return next(createError(404, "Usuário não encontrado"));
+            }
+
+            console.log("Usuário atualizado com sucesso:", id);
+            res.status(200).json({ message: "Usuário atualizado com sucesso", userId: id });
+        });
+    });
+});
+
+
+router.put("/usuario/role/:id", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    // 🔒 1. Verificar autenticação
+    const authHeader = req.headers["authorization"];
+    const cookieToken = req.cookies?.token;
+
+    let token: string | undefined;
+
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+        token = authHeader.split(" ")[1];
+    } else if (cookieToken) {
+        token = cookieToken;
+    }
+
+    if (!token) {
+        return next(createError(401, "Voce precisa estar logado"));
+    }
+
+    let decoded: any;
+    try {
+        decoded = jwt.verify(token, JWT_SECRET);
+    } catch (err) {
+        return next(createError(403, "Voce precisa estar logado"));
+    }
+
+    // 🔐 2. Verificar se o role do usuário autenticado permite editar o role do outro usuário
+    const allowedRoles = ["master", "admin", "donoevento"];
+
+    const roleHierarchy: { [key: string]: number } = {
+        "master": 3,
+        "admin": 2,
+        "donoevento": 1
+    };
+
+    // Validar se o role do usuário autenticado está no sistema
+    if (!roleHierarchy[decoded.role]) {
+        return next(createError(403, "Permissão insuficiente para editar role."));
+    }
+
+    const { id } = req.params;  // ID do usuário a ter o `role` alterado
+    const { role } = req.body;  // Novo role
+
+    // Validar se o novo `role` é permitido
+    const allowedNewRoles = ["admin", "donoevento"];
+    if (!allowedNewRoles.includes(role)) {
+        return next(createError(400, "Role inválido. Somente 'admin' e 'donoevento' são permitidos."));
+    }
+
+    // Verificar se o usuário autenticado tem permissão para editar o usuário
+    // O usuário pode editar somente se o role do usuário a ser editado for igual ou inferior ao seu
+    const userToEditQuery = `SELECT role FROM users WHERE id = ?`;
+
+    db.query(userToEditQuery, [id], (err: QueryError | null, result: any) => {
+        if (err) {
+            console.error("❌ Erro ao consultar usuário para editar role:", err?.message || err);
+            return next(createError(500, "Erro ao consultar usuário para editar role"));
+        }
+
+        if (result.length === 0) {
+            return next(createError(404, "Usuário não encontrado"));
+        }
+
+        const userToEditRole = result[0].role;
+
+        // Verificar se o usuário autenticado pode editar o role do outro usuário
+        if (roleHierarchy[decoded.role] < roleHierarchy[userToEditRole]) {
+            return next(createError(403, "Você não tem permissão para editar este usuário."));
+        }
+
+        // Atualizar o `role` do usuário
+        const updateQuery = `
+            UPDATE users SET 
+            role = ?, 
+            updated_by = ?
+            WHERE id = ?
+        `;
+
+        try {
+            db.query(updateQuery, [role, decoded.id, id], (err: QueryError | null, result: any) => {
+                if (err) {
+                    console.error("❌ Erro ao atualizar role do usuário:", err?.message || err);
+                    return next(createError(500, "Erro ao atualizar role do usuário"));
+                }
+
+                // Verifica se o usuário foi encontrado e o role atualizado
+                if (result.affectedRows === 0) {
+                    return next(createError(404, "Usuário não encontrado"));
+                }
+
+                console.log("Role do usuário atualizado com ID:", id);
+
+                res.status(200).json({ message: "Role do usuário atualizado com sucesso", userId: id });
+            });
+
+        } catch (error: any) {
+            console.error("Erro inesperado:", error.message);
+            return next(createError(500, "Erro inesperado ao atualizar role do usuário"));
+        }
+    });
+});
+
+
 
 
 // Login
@@ -159,7 +345,7 @@ router.post("/login", async (req: Request, res: Response, next: NextFunction) =>
         const token = jwt.sign(
             {
                 id: user.id,
-                name: user.name,
+                name: user.first_name,
                 role: user.role
             },
             JWT_SECRET,  // Utilizando a variável do .env
@@ -168,7 +354,7 @@ router.post("/login", async (req: Request, res: Response, next: NextFunction) =>
 
         // Configuração da sessão
         (req.session as any).userId = user.id;
-        (req.session as any).userName = user.name;
+        (req.session as any).userName = user.first_name;
 
         // Configuração do cookie
         res.cookie("token", token, {
@@ -183,7 +369,7 @@ router.post("/login", async (req: Request, res: Response, next: NextFunction) =>
             token,
             user: {
                 id: user.id,
-                name: user.name,
+                name: user.first_name,
                 role: user.role
             }
         });
@@ -209,7 +395,7 @@ router.get("/logout", (req: Request, res: Response) => {
     });
 });
 
-// Buscar todos os eventos retorna tudo
+// Buscar todos os eventos retorna tudo sem filtro
 // router.get("/eventos", (req: Request, res: Response) => {
 //     db.query("SELECT * FROM events", (err: QueryError | null, rows: any[]) => {
 //         if (err) return res.status(500).json({ error: "Erro ao buscar eventos" });
@@ -219,43 +405,262 @@ router.get("/logout", (req: Request, res: Response) => {
 //     });
 // });
 
-//retorna os dados essenciais dos eventos para mostrar em uma pagina onde o usuario clicaria para abrir o evento
+//api de busca
+
+router.get("/search", (req: Request, res: Response, next: NextFunction) => {
+    const q = (req.query.q as string) || "";
+
+    // Caso o parâmetro q não seja fornecido, retornar um erro
+    if (!q) {
+        return next(createError(400, "Preencha o campo obrigatórios"));
+    }
+
+    // Query para buscar eventos pelo título ou pelas tags, usando DISTINCT para evitar duplicação
+    const query = `
+        SELECT DISTINCT 
+            e.id, 
+            e.title, 
+            e.highlight_image, 
+            e.eventstart_datetime, 
+            e.eventend_datetime, 
+            e.opening_datetime, 
+            e.closing_datetime, 
+            e.location_name, 
+            e.address, 
+            e.address_number, 
+            e.address_neighborhood, 
+            e.city, 
+            e.state, 
+            e.country
+        FROM events e
+        LEFT JOIN event_tags et ON e.id = et.event_id
+        LEFT JOIN tags t ON et.tag_id = t.id
+        WHERE (e.title LIKE ? OR t.name LIKE ?)
+        AND e.status = 'publicado'
+        AND e.visibility = 'publico'
+        ORDER BY e.eventstart_datetime ASC
+    `;
+
+    // Executar a query
+    db.query(query, [`%${q}%`, `%${q}%`], (err: QueryError | null, rows: any[]) => {
+        if (err) {
+            console.error("Erro ao buscar eventos:", err.message);
+            return next(createError(500, "Erro ao buscar eventos"));
+        }
+
+        if (rows.length === 0) {
+            return next(createError(404, "Nenhum evento encontrado"));
+        }
+
+        // Função para formatar datas
+        const formatDate = (dateInput: any) => {
+            const date = new Date(dateInput);
+            if (isNaN(date.getTime())) return "Data inválida";
+            const day = String(date.getDate()).padStart(2, "0");
+            const month = String(date.getMonth() + 1).padStart(2, "0");
+            const year = date.getFullYear();
+            return `${day}/${month}/${year}`;
+        };
+
+        // Formatando os eventos encontrados
+        const formattedEvents = rows.map((event: any) => ({
+            id: event.id,
+            title: event.title,
+            highlight_image: event.highlight_image,
+            start_date: formatDate(event.eventstart_datetime),
+            end_date: formatDate(event.eventend_datetime),
+            opening_datetime: formatDate(event.opening_datetime),
+            closing_datetime: formatDate(event.closing_datetime),
+            location: {
+                name: event.location_name,
+                address: {
+                    street: event.address,
+                    number: event.address_number,
+                    neighborhood: event.address_neighborhood,
+                    city: event.city,
+                    state: event.state,
+                    country: event.country
+                }
+            }
+        }));
+
+        const total = formattedEvents.length;
+        res.json({ events: formattedEvents, total });
+    });
+});
+
+
+
+//api de todos os eventos so retorna essencial
 router.get("/eventos", (req: Request, res: Response) => {
-    const { page = 1, limit = 10 } = req.query; // Página e limite de itens
-    const offset = (parseInt(page as string) - 1) * parseInt(limit as string);
+    // Query otimizada, selecionando apenas os campos necessários, incluindo os campos datetime
+    const query = `
+        SELECT 
+            id, 
+            title, 
+            highlight_image, 
+            eventstart_datetime, 
+            eventend_datetime, 
+            opening_datetime, 
+            closing_datetime, 
+            location_name, 
+            address, 
+            address_number, 
+            address_neighborhood, 
+            city, 
+            state, 
+            country
+        FROM events
+        WHERE status = 'publicado' AND visibility = 'publico'
+    `;
     
-    // Query para pegar os eventos com imagem, título, data de início e fim, e endereço
-    db.query(`
-        SELECT id, title, start_date, end_date, highlight_image, location_name, full_address
-        FROM eventos
-        LIMIT ? OFFSET ?`, 
-        [limit, offset], 
-        (err: QueryError | null, rows: any[]) => {
-            if (err) return res.status(500).json({ error: "Erro ao buscar eventos" });
+    db.query(query, (err: QueryError | null, rows: any[]) => {
+        if (err) return res.status(500).json({ error: "Erro ao buscar eventos" });
 
-            // Contar o total de eventos
-            db.query("SELECT COUNT(*) as total FROM eventos", (err2, result: any) => {
-                if (err2) return res.status(500).json({ error: "Erro ao contar eventos" });
+        if (rows.length === 0) {
+            return res.status(404).json({ error: "Nenhum evento encontrado" });
+        }
 
-                const total = result[0].total;
+        // Formatando as datas dos eventos retornados
+        const formattedEvents = rows.map((event) => ({
+            id: event.id,
+            title: event.title,
+            highlight_image: event.highlight_image,
+            start_date: formatDate(event.eventstart_datetime),
+            end_date: formatDate(event.eventend_datetime),
+            opening_datetime: formatDate(event.opening_datetime),
+            closing_datetime: formatDate(event.closing_datetime),
+            location: {
+                name: event.location_name,
+                address: {
+                    street: event.address,
+                    number: event.address_number,
+                    neighborhood: event.address_neighborhood,
+                    city: event.city,
+                    state: event.state,
+                    country: event.country
+                }
+            }
+        }));
 
-                // Formatando os dados para incluir apenas o necessário
-                const formattedEvents = rows.map(event => ({
-                    id: event.id,
-                    title: event.title,
-                    start_date: event.start_date,
-                    end_date: event.end_date,
-                    highlight_image: event.highlight_image,
-                    location: {
-                        name: event.location_name,
-                        address: event.full_address
-                    }
-                }));
+        const total = formattedEvents.length;
+        res.json({ events: formattedEvents, total });
+    });
+});
 
-                // Retornar os eventos formatados com total
-                res.json({ events: formattedEvents, total });
-            });
-        });
+//retorno eventos futuros
+router.get("/eventos/futuros", (req: Request, res: Response, next: NextFunction) => {
+    const query = `
+        SELECT 
+            id, 
+            title, 
+            highlight_image, 
+            eventstart_datetime, 
+            eventend_datetime, 
+            opening_datetime, 
+            closing_datetime, 
+            location_name, 
+            address, 
+            address_number, 
+            address_neighborhood, 
+            city, 
+            state, 
+            country
+        FROM events
+        WHERE status = 'publicado' 
+            AND visibility = 'publico'
+            AND eventstart_datetime > NOW()
+    `;
+    
+    db.query(query, (err: QueryError | null, rows: any[]) => {
+        if (err) return next(createError(500, "Erro ao buscar eventos futuros"));
+
+        if (rows.length === 0) {
+            return next(createError(404, "Nenhum evento futuro encontrado"));
+        }
+
+        // Formatando as datas dos eventos retornados
+        const formattedEvents = rows.map((event) => ({
+            id: event.id,
+            title: event.title,
+            highlight_image: event.highlight_image,
+            start_date: formatDate(event.eventstart_datetime),
+            end_date: formatDate(event.eventend_datetime),
+            opening_datetime: formatDate(event.opening_datetime),
+            closing_datetime: formatDate(event.closing_datetime),
+            location: {
+                name: event.location_name,
+                address: {
+                    street: event.address,
+                    number: event.address_number,
+                    neighborhood: event.address_neighborhood,
+                    city: event.city,
+                    state: event.state,
+                    country: event.country
+                }
+            }
+        }));
+
+        const total = formattedEvents.length;
+        res.json({ events: formattedEvents, total });
+    });
+});
+
+router.get("/eventos/passados", (req: Request, res: Response, next: NextFunction) => {
+    const query = `
+        SELECT 
+            id, 
+            title, 
+            highlight_image, 
+            eventstart_datetime, 
+            eventend_datetime, 
+            opening_datetime, 
+            closing_datetime, 
+            location_name, 
+            address, 
+            address_number, 
+            address_neighborhood, 
+            city, 
+            state, 
+            country
+        FROM events
+        WHERE status = 'publicado' 
+            AND visibility = 'publico'
+            AND eventend_datetime < NOW()
+    `;
+    
+    db.query(query, (err: QueryError | null, rows: any[]) => {
+        if (err) return next(createError(500, "Erro ao buscar eventos passados"));
+
+        if (rows.length === 0) {
+            return next(createError(404, "Nenhum evento passado encontrado"));
+        }
+
+        // Formatando as datas dos eventos retornados
+        const formattedEvents = rows.map((event) => ({
+            id: event.id,
+            title: event.title,
+            highlight_image: event.highlight_image,
+            start_date: formatDate(event.eventstart_datetime),
+            end_date: formatDate(event.eventend_datetime),
+            opening_datetime: formatDate(event.opening_datetime),
+            closing_datetime: formatDate(event.closing_datetime),
+            location: {
+                name: event.location_name,
+                address: {
+                    street: event.address,
+                    number: event.address_number,
+                    neighborhood: event.address_neighborhood,
+                    city: event.city,
+                    state: event.state,
+                    country: event.country
+                }
+            }
+        }));
+
+        const total = formattedEvents.length;
+        res.json({ events: formattedEvents, total });
+    });
 });
 
 //retornar todos os dados de um evento
@@ -264,8 +669,22 @@ router.get("/evento/:id", (req: Request, res: Response, next: Function) => {
 
     // Query para pegar os dados do evento específico
     db.query(`
-        SELECT id, title, start_date, end_date, highlight_image, location_name, full_address
-        FROM eventos
+        SELECT 
+            id, 
+            title, 
+            eventstart_datetime, 
+            eventend_datetime, 
+            opening_datetime, 
+            closing_datetime, 
+            highlight_image, 
+            location_name, 
+            address, 
+            address_number, 
+            address_neighborhood, 
+            city, 
+            state, 
+            country
+        FROM events
         WHERE id = ?`, 
         [id], 
         (err: QueryError | null, rows: any[]) => {
@@ -278,16 +697,25 @@ router.get("/evento/:id", (req: Request, res: Response, next: Function) => {
 
             const event = rows[0];
 
-            // Formatando os dados do evento para incluir apenas o necessário
+            // Formatando os dados do evento com as datas e endereço detalhado
             const formattedEvent = {
                 id: event.id,
                 title: event.title,
-                start_date: event.start_date,
-                end_date: event.end_date,
+                start_date: formatDate(event.eventstart_datetime),
+                end_date: formatDate(event.eventend_datetime),
+                opening_datetime: formatDate(event.opening_datetime),
+                closing_datetime: formatDate(event.closing_datetime),
                 highlight_image: event.highlight_image,
                 location: {
                     name: event.location_name,
-                    address: event.full_address
+                    address: {
+                        street: event.address,
+                        number: event.address_number,
+                        neighborhood: event.address_neighborhood,
+                        city: event.city,
+                        state: event.state,
+                        country: event.country
+                    }
                 }
             };
 
@@ -297,16 +725,12 @@ router.get("/evento/:id", (req: Request, res: Response, next: Function) => {
 });
 
 
-
-
 //novo evento
 router.post("/novoevento", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    // 🔒 1. Verificar autenticação
     const authHeader = req.headers["authorization"];
     const cookieToken = req.cookies?.token;
 
     let token: string | undefined;
-
     if (authHeader && authHeader.startsWith("Bearer ")) {
         token = authHeader.split(" ")[1];
     } else if (cookieToken) {
@@ -314,35 +738,35 @@ router.post("/novoevento", async (req: Request, res: Response, next: NextFunctio
     }
 
     if (!token) {
-        return next(createError(401, "Token não fornecido"));
+        return next(createError(401, "Você precisa estar logado"));
     }
 
     let decoded: any;
     try {
-        // Verifica se o token é válido
         decoded = jwt.verify(token, JWT_SECRET);
     } catch (err) {
-        return next(createError(403, "Token inválido"));
+        return next(createError(403, "Você precisa estar logado"));
     }
 
-    // 🔐 2. Verificar se o role permite criar evento
-    if (!["admin", "donodevento"].includes(decoded.role)) {
+    if (!["master", "admin", "donoevento"].includes(decoded.role)) {
         return next(createError(403, "Permissão insuficiente para criar eventos."));
     }
 
-    // ✅ 3. Prosseguir com criação do evento
     const {
         title,
         description,
         highlight_image,
-        start_date,
-        end_date,
-        start_time,
-        end_time,
+        eventstart_datetime,
+        eventend_datetime,
         opening_datetime,
         closing_datetime,
         location_name,
-        full_address,
+        address,
+        address_number,
+        address_neighborhood,
+        city,
+        state,
+        country,
         organizer_name,
         organizer_site,
         organizer_phone,
@@ -357,88 +781,98 @@ router.post("/novoevento", async (req: Request, res: Response, next: NextFunctio
         sponsors,
         ads,
         results,
-        modalities,
+        variations,
         tags
     } = req.body;
 
-    console.log("📥 Dados recebidos:", req.body);
+    console.log("Dados recebidos:", req.body);
 
-    if (!title || !start_date || !end_date || !modalities || modalities.length === 0) {
-        return next(createError(400, "Preencha os campos obrigatórios: título, datas e ao menos uma modalidade."));
+    if (!title || !eventstart_datetime || !eventend_datetime || !variations || variations.length === 0) {
+        return next(createError(400, "Preencha os campos obrigatórios: título, datas e ao menos uma variacao do evento."));
     }
 
-    // Converte as datas de dd-MM-yyyy para yyyy-MM-dd usando a função do utilitário
-    const formattedStartDate = convertToDatabaseFormat(start_date);
-    const formattedEndDate = convertToDatabaseFormat(end_date);
-
     const eventQuery = `
-        INSERT INTO eventos (
-            title, description, highlight_image,
-            start_date, end_date, start_time, end_time,
-            opening_datetime, closing_datetime,
-            location_name, full_address,
-            organizer_name, organizer_site, organizer_phone,
-            general_info, official_photos, rules,
-            general_notice, important_notice,
-            hide_price, status, visibility,
-            sponsors, ads, results
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
+    INSERT INTO events (
+        title, description, highlight_image,
+        eventstart_datetime, eventend_datetime, 
+        opening_datetime, closing_datetime,
+        location_name,
+        address, address_number, address_neighborhood,
+        city, state, country,
+        organizer_name, organizer_site, organizer_phone,
+        general_info, official_photos, rules,
+        general_notice, important_notice,
+        hide_price, status, visibility,
+        sponsors, ads, results,
+        owner_event, updated_by,
+        created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+`;
 
-    const eventValues = [
-        title,
-        description || "",
-        highlight_image || null,
-        formattedStartDate, // Usando a data formatada
-        formattedEndDate,   // Usando a data formatada
-        start_time || null,
-        end_time || null,
-        opening_datetime || null,
-        closing_datetime || null,
-        location_name || "",
-        full_address || "",
-        organizer_name || "",
-        organizer_site || "",
-        organizer_phone || "",
-        general_info || "",
-        official_photos || "",
-        rules || "",
-        general_notice || "",
-        important_notice || "",
-        hide_price ? 1 : 0,
-        status || "rascunho",
-        visibility || "publico",
-        JSON.stringify(sponsors || []),
-        JSON.stringify(ads || {}),
-        JSON.stringify(results || {})
-    ];
+const userId = decoded.id;
+
+const eventValues = [
+    title,
+    description || "",
+    highlight_image || null,
+    eventstart_datetime,
+    eventend_datetime,
+    opening_datetime || null,
+    closing_datetime || null,
+    location_name || "",
+    address || "",
+    address_number || "",
+    address_neighborhood || "",
+    city || "",
+    state || "",
+    country || "",
+    organizer_name || "",
+    organizer_site || "",
+    organizer_phone || "",
+    general_info || "",
+    JSON.stringify(official_photos || []),
+    rules || "",
+    general_notice || "",
+    important_notice || "",
+    hide_price ? 1 : 0,
+    status || "rascunho",
+    visibility || "publico",
+    JSON.stringify(sponsors || []),
+    JSON.stringify(ads || {}),
+    JSON.stringify(results || {}),
+    userId,        // owner_event
+    userId         // updated_by
+];
+
 
     try {
         db.query(eventQuery, eventValues, (err: QueryError | null, result: any) => {
             if (err) {
-                console.error("❌ Erro ao inserir evento:", err?.message || err);
-                return next(createError(500, "Erro ao inserir evento"));
+                console.error("Erro ao inserir evento:", err.message);
+                console.error("Query:", eventQuery);
+                console.error("Valores:", eventValues);
+                return next(createError(500, "Erro ao inserir evento: " + err.message));
             }
 
             const eventId = result.insertId;
-            console.log("✅ Evento inserido com ID:", eventId);
+            console.log("Evento inserido com ID:", eventId);
 
-            // Inserir modalidades
-            if (modalities.length > 0) {
-                modalities.forEach((modality: any, index: number) => {
-                    const { title, price, route_description, official_photo } = modality;
+            // Inserir variações (modalidades)
+            if (variations.length > 0) {
+                variations.forEach((variation: any, index: number) => {
+                    const { title, price, route_description, official_photo } = variation;
 
                     const modQuery = `
-                        INSERT INTO modalities (event_id, title, price, route_description, official_photo)
+                        INSERT INTO variations (event_id, title, price, route_description, official_photo)
                         VALUES (?, ?, ?, ?, ?)
                     `;
                     const modValues = [eventId, title, price, route_description, official_photo];
 
                     db.query(modQuery, modValues, (err) => {
                         if (err) {
-                            console.error(`❌ Modalidade ${index + 1} (${title}) falhou:`, err.message);
+                            console.error(`Variations ${index + 1} (${title}) falhou:`, err.message);
                         } else {
-                            console.log(`✅ Modalidade ${index + 1} inserida: ${title}`);
+                            console.log(`Variations ${index + 1} inserida: ${title}`);
                         }
                     });
                 });
@@ -449,7 +883,7 @@ router.post("/novoevento", async (req: Request, res: Response, next: NextFunctio
                 tags.forEach((tag: string) => {
                     db.query(`INSERT IGNORE INTO tags (name) VALUES (?)`, [tag], (err, tagResult: any) => {
                         if (err) {
-                            console.error(`❌ Erro ao criar tag "${tag}":`, err.message);
+                            console.error(`Erro ao criar tag "${tag}":`, err.message);
                         } else {
                             const tagId = tagResult.insertId;
                             if (tagId) {
@@ -467,20 +901,23 @@ router.post("/novoevento", async (req: Request, res: Response, next: NextFunctio
                 });
             }
 
-            res.status(201).json({ message: "Evento cadastrado com sucesso", eventId });
+            res.status(201).json({ message: "Evento cadastrado com sucesso", eventId, userId });
         });
 
     } catch (error: any) {
-        console.error("❌ Erro inesperado:", error.message);
+        console.error("Erro inesperado:", error.message);
+        console.log('Query:', eventQuery);
+console.log('Values:', eventValues);
+
         return next(createError(500, "Erro inesperado ao cadastrar evento"));
     }
 });
 
 
 
+
 //editar evento
 router.put("/evento/:id", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    // 🔒 1. Verificar autenticação
     const authHeader = req.headers["authorization"];
     const cookieToken = req.cookies?.token;
 
@@ -493,201 +930,241 @@ router.put("/evento/:id", async (req: Request, res: Response, next: NextFunction
     }
 
     if (!token) {
-        return next(createError(401, "Token não fornecido"));
+        return next(createError(401, "Você precisa estar logado"));
     }
 
     let decoded: any;
     try {
         decoded = jwt.verify(token, JWT_SECRET);
     } catch (err) {
-        return next(createError(403, "Token inválido"));
+        return next(createError(403, "Você precisa estar logado"));
     }
 
-    // 🔐 2. Verificar se o role permite editar evento
-    if (!["admin", "donodevento"].includes(decoded.role)) {
+    // Verifica se o usuário tem permissão para editar
+    const { id } = req.params;
+
+    // Verifica se o usuário tem o papel correto para editar o evento
+    if (!["master", "admin", "donoevento"].includes(decoded.role)) {
         return next(createError(403, "Permissão insuficiente para editar eventos."));
     }
 
-    const { id } = req.params;
-
-    // ✅ 3. Prosseguir com edição do evento
-    const {
-        title,
-        description,
-        highlight_image,
-        start_date,
-        end_date,
-        start_time,
-        end_time,
-        opening_datetime,
-        closing_datetime,
-        location_name,
-        full_address,
-        organizer_name,
-        organizer_site,
-        organizer_phone,
-        general_info,
-        official_photos,
-        rules,
-        general_notice,
-        important_notice,
-        hide_price,
-        status,
-        visibility,
-        sponsors,
-        ads,
-        results,
-        modalities,
-        tags
-    } = req.body;
-
-    console.log("📥 Dados recebidos:", req.body);
-
-    // Se ao menos 1 campo for enviado, prosseguir com a atualização
-    if (Object.keys(req.body).length === 0) {
-        return next(createError(400, "Pelo menos um campo precisa ser enviado para a edição"));
+    // Se o usuário for donoevento, verifica se ele é o dono do evento
+    if (decoded.role === "donoevento") {
+        try {
+            const ownerId = await getEventOwnerId(id);
+            if (ownerId !== decoded.id) {
+                return next(createError(403, "Você não tem permissão para editar este evento."));
+            }
+            editarEvento();
+        } catch (err) {
+            return next(createError(500, "Erro ao verificar o proprietário do evento"));
+        }
+    } else {
+        editarEvento();
     }
 
-    // Converte as datas de dd-MM-yyyy para yyyy-MM-dd
-    const formattedStartDate = start_date ? convertToDatabaseFormat(start_date) : undefined;
-    const formattedEndDate = end_date ? convertToDatabaseFormat(end_date) : undefined;
-
-    // Utiliza reduce para dinamicamente formar a query e valores de atualização
-    const updateFields = {
-        title,
-        description,
-        highlight_image,
-        start_date: formattedStartDate,
-        end_date: formattedEndDate,
-        start_time,
-        end_time,
-        opening_datetime,
-        closing_datetime,
-        location_name,
-        full_address,
-        organizer_name,
-        organizer_site,
-        organizer_phone,
-        general_info,
-        official_photos,
-        rules,
-        general_notice,
-        important_notice,
-        hide_price: hide_price ? 1 : 0,
-        status,
-        visibility,
-        sponsors: JSON.stringify(sponsors || []),
-        ads: JSON.stringify(ads || {}),
-        results: JSON.stringify(results || {})
-    };
-
-    // Filtra os campos que foram realmente enviados
-    const setValues = Object.entries(updateFields)
-        .filter(([key, value]) => value !== undefined && value !== null) // Remove campos com valores indefinidos ou nulos
-        .map(([key, value]) => `${key} = ?`); // Cria o formato "campo = ?"
-    
-    // Se não houver campos a atualizar, retorna um erro
-    if (setValues.length === 0) {
-        return next(createError(400, "Nenhum campo fornecido para atualização."));
-    }
-
-    // Cria os valores a serem passados para a query
-    const eventValues = Object.entries(updateFields)
-        .filter(([key, value]) => value !== undefined && value !== null) // Filtra novamente
-        .map(([key, value]) => value); // Extrai os valores dos campos
-
-    // Adiciona o ID no final para a cláusula WHERE
-    eventValues.push(id);
-
-    // Cria a query dinamicamente
-    const updateQuery = `
-        UPDATE eventos SET 
-        ${setValues.join(", ")}
-        WHERE id = ?
-    `;
-
-    try {
-        db.query(updateQuery, eventValues, (err: QueryError | null, result: any) => {
-            if (err) {
-                console.error("❌ Erro ao atualizar evento:", err?.message || err);
-                return next(createError(500, "Erro ao atualizar evento"));
-            }
-
-            // Verifica se o evento foi encontrado e atualizado
-            if (result.affectedRows === 0) {
-                return next(createError(404, "Evento não encontrado"));
-            }
-
-            console.log("✅ Evento atualizado com ID:", id);
-
-            // Atualizar modalidades
-            if (modalities && modalities.length > 0) {
-                modalities.forEach((modality: any, index: number) => {
-                    const { title, price, route_description, official_photo } = modality;
-
-                    const modQuery = `
-                        INSERT INTO modalities (event_id, title, price, route_description, official_photo)
-                        VALUES (?, ?, ?, ?, ?)
-                        ON DUPLICATE KEY UPDATE title = ?, price = ?, route_description = ?, official_photo = ?
-                    `;
-                    const modValues = [id, title, price, route_description, official_photo, title, price, route_description, official_photo];
-
-                    db.query(modQuery, modValues, (err) => {
-                        if (err) {
-                            console.error(`❌ Modalidade ${index + 1} (${title}) falhou:`, err.message);
-                        } else {
-                            console.log(`✅ Modalidade ${index + 1} atualizada: ${title}`);
-                        }
-                    });
-                });
-            }
-
-            // Atualizar tags
-            if (tags && tags.length > 0) {
-                tags.forEach((tag: string) => {
-                    db.query(`INSERT IGNORE INTO tags (name) VALUES (?)`, [tag], (err, tagResult: any) => {
-                        if (err) {
-                            console.error(`❌ Erro ao criar tag "${tag}":`, err.message);
-                        } else {
-                            const tagId = tagResult.insertId;
-                            if (tagId) {
-                                db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [id, tagId]);
-                            } else {
-                                db.query(`SELECT id FROM tags WHERE name = ?`, [tag], (err, rows: any[]) => {
-                                    if (!err && rows.length > 0) {
-                                        const existingTagId = rows[0].id;
-                                        db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [id, existingTagId]);
-                                    }
-                                });
-                            }
-                        }
-                    });
-                });
-            }
-
-            res.status(200).json({ message: "Evento atualizado com sucesso", eventId: id });
+    async function getEventOwnerId(eventId: string): Promise<string> {
+        return new Promise((resolve, reject) => {
+            const query = "SELECT owner_event FROM events WHERE id = ?";
+            db.query(query, [eventId], (err, results: any[]) => {
+                if (err) {
+                    return reject(err);
+                }
+                if (results.length === 0) {
+                    return reject(new Error("Evento não encontrado"));
+                }
+                resolve(results[0].owner_event);
+            });
         });
+    }
 
-    } catch (error: any) {
-        console.error("❌ Erro inesperado:", error.message);
-        return next(createError(500, "Erro inesperado ao atualizar evento"));
+    function editarEvento() {
+        // Função para converter a data no formato correto para o MySQL
+        const convertToDatabaseFormat = (date: string): string => {
+            const dateObj = new Date(date);
+            if (isNaN(dateObj.getTime())) {
+                throw new Error("Data inválida");
+            }
+            return dateObj.toISOString().slice(0, 19).replace('T', ' ');
+        };
+
+        const {
+            title,
+            description,
+            highlight_image,
+            eventstart_datetime,
+            eventend_datetime,
+            opening_datetime,
+            closing_datetime,
+            location_name,
+            address,
+            address_number,
+            address_neighborhood,
+            city,
+            state,
+            country,
+            organizer_name,
+            organizer_site,
+            organizer_phone,
+            general_info,
+            official_photos,
+            rules,
+            general_notice,
+            important_notice,
+            hide_price,
+            status,
+            visibility,
+            sponsors,
+            ads,
+            results,
+            variations,
+            tags
+        } = req.body;
+
+        console.log("Dados recebidos:", req.body);
+
+        // Campos proibidos de edição
+        const restrictedFields = ["owner_event", "create_at", "update_at"];
+
+        const updateFields: any = {
+            title,
+            description,
+            highlight_image,
+            eventstart_datetime: eventstart_datetime ? convertToDatabaseFormat(eventstart_datetime) : undefined,
+            eventend_datetime: eventend_datetime ? convertToDatabaseFormat(eventend_datetime) : undefined,
+            opening_datetime: opening_datetime ? convertToDatabaseFormat(opening_datetime) : undefined,
+            closing_datetime: closing_datetime ? convertToDatabaseFormat(closing_datetime) : undefined,
+            location_name,
+            address,
+            address_number,
+            address_neighborhood,
+            city,
+            state,
+            country,
+            organizer_name,
+            organizer_site,
+            organizer_phone,
+            general_info,
+            official_photos: JSON.stringify(official_photos || []),
+            rules,
+            general_notice,
+            important_notice,
+            hide_price: hide_price ? 1 : 0,
+            status,
+            visibility,
+            sponsors: JSON.stringify(sponsors || []),
+            ads: JSON.stringify(ads || {}),
+            results: JSON.stringify(results || {}),
+            updated_by: decoded.id, // Atualiza o campo updated_by automaticamente com o ID do usuário
+        };
+
+        // Remove campos que não devem ser atualizados diretamente
+        for (const key of restrictedFields) {
+            delete updateFields[key];
+        }
+
+        // Verificar se há pelo menos um campo válido para atualizar
+        const validFields = Object.entries(updateFields)
+            .filter(([key, value]) => value !== undefined && value !== null);
+
+        if (validFields.length === 0) {
+            return next(createError(400, "Nenhum campo válido fornecido para atualização."));
+        }
+
+        // Formar query dinâmica para atualização
+        const setValues = validFields.map(([key]) => `${key} = ?`);
+        
+        const eventValues = validFields.map(([key, value]) => value);
+        eventValues.push(id); // Adiciona o ID para a cláusula WHERE
+
+        const updateQuery = `
+            UPDATE events SET 
+            ${setValues.join(", ")}
+            WHERE id = ?
+        `;
+
+        try {
+            db.query(updateQuery, eventValues, (err, result: any) => {
+                if (err) {
+                    console.error("Erro ao atualizar evento:", err?.message || err);
+                    return next(createError(500, "Erro ao atualizar evento"));
+                }
+
+                if (result.affectedRows === 0) {
+                    return next(createError(404, "Evento não encontrado"));
+                }
+
+                console.log("Evento atualizado com ID:", id);
+
+                // Atualizar Variations
+                if (variations && variations.length > 0) {
+                    variations.forEach((variation: any, index: number) => {
+                        const { title, price, route_description, official_photo } = variations;
+
+                        const modQuery = `
+                            INSERT INTO variations (event_id, title, price, route_description, official_photo)
+                            VALUES (?, ?, ?, ?, ?)
+                            ON DUPLICATE KEY UPDATE title = ?, price = ?, route_description = ?, official_photo = ?
+                        `;
+                        const modValues = [id, title, price, route_description, official_photo, title, price, route_description, official_photo];
+
+                        db.query(modQuery, modValues, (err) => {
+                            if (err) {
+                                console.error(`Variations ${index + 1} (${title}) falhou:`, err.message);
+                            } else {
+                                console.log(`Variations ${index + 1} atualizada: ${title}`);
+                            }
+                        });
+                    });
+                }
+
+                // Atualizar tags
+                if (tags && tags.length > 0) {
+                    tags.forEach((tag: string) => {
+                        db.query(`INSERT IGNORE INTO tags (name) VALUES (?)`, [tag], (err, tagResult: any) => {
+                            if (err) {
+                                console.error(`Erro ao criar tag "${tag}":`, err.message);
+                            } else {
+                                const tagId = tagResult.insertId;
+                                if (tagId) {
+                                    db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [id, tagId]);
+                                } else {
+                                    db.query(`SELECT id FROM tags WHERE name = ?`, [tag], (err, rows: any[]) => {
+                                        if (!err && rows.length > 0) {
+                                            const existingTagId = rows[0].id;
+                                            db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [id, existingTagId]);
+                                        }
+                                    });
+                                }
+                            }
+                        });
+                    });
+                }
+
+                res.status(200).json({ message: "Evento e usuário atualizados com sucesso", eventId: id, userId: decoded.id });
+
+            });
+        } catch (error: any) {
+            console.error("Erro inesperado:", error.message);
+            return next(createError(500, "Erro inesperado ao atualizar evento"));
+        }
     }
 });
 
 
 
+
+
 //deletar evento
 router.delete("/delevento/:id", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const eventId = parseInt(req.params.id);
+    const eventId = req.params.id;
 
-    if (isNaN(eventId)) {
+    if (!eventId || isNaN(Number(eventId))) {
         return next(createError(400, "ID do evento inválido."));
     }
 
-    // 🔒 Verificar autenticação e autorização (role)
     const authHeader = req.headers["authorization"];
     const cookieToken = req.cookies?.token;
-
     let token: string | undefined;
 
     if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -697,89 +1174,86 @@ router.delete("/delevento/:id", async (req: Request, res: Response, next: NextFu
     }
 
     if (!token) {
-        return next(createError(401, "Token não fornecido"));
+        return next(createError(401, "Você precisa estar logado"));
     }
 
     let decoded: any;
     try {
-        // Verifica se o token é válido
-        decoded = jwt.verify(token, JWT_SECRET);  // A chave secreta deve ser definida corretamente
+        decoded = jwt.verify(token, JWT_SECRET);
     } catch (err) {
-        // Se o token for inválido, retorna erro de autorização
-        return next(createError(403, "Token inválido"));
+        return next(createError(403, "Você precisa estar logado"));
     }
 
-    // 🔐 Verificar se o usuário tem o role necessário (admin ou dono do evento)
-    if (!["admin", "donodevento"].includes(decoded.role)) {
-        // Se o role do usuário não for autorizado, retorna um erro de permissão
+    if (!["master", "admin", "donoevento"].includes(decoded.role)) {
         return next(createError(403, "Permissão insuficiente para deletar evento."));
     }
 
     try {
+        // 🔍 Verifica se o evento existe e obtém o owner
+        const ownerId = await new Promise<string | null>((resolve, reject) => {
+            db.query("SELECT owner_event FROM events WHERE id = ?", [eventId], (err, results: any[]) => {
+                if (err) return reject(err);
+                if (results.length === 0) return resolve(null); // evento não existe
+                resolve(results[0].owner_event);
+            });
+        });
+        
+
+        if (!ownerId) {
+            return next(createError(404, "Evento não encontrado."));
+        }
+
+        if (decoded.role === "donoevento" && ownerId !== decoded.id) {
+            return next(createError(403, "Você não tem permissão para deletar este evento."));
+        }
+
         // Apaga os relacionamentos com tags
         await new Promise<void>((resolve, reject) => {
             db.query("DELETE FROM event_tags WHERE event_id = ?", [eventId], (err) => {
-                if (err) {
-                    console.error("❌ Erro ao deletar tags do evento:", err.message);
-                    reject(err);
-                } else {
-                    console.log("🗑️ Tags do evento removidas.");
-                    resolve();
-                }
+                if (err) return reject(err);
+                resolve();
             });
         });
 
-        // Apaga modalidades
+        // Apaga Variations
         await new Promise<void>((resolve, reject) => {
-            db.query("DELETE FROM modalities WHERE event_id = ?", [eventId], (err) => {
-                if (err) {
-                    console.error("❌ Erro ao deletar modalidades do evento:", err.message);
-                    reject(err);
-                } else {
-                    console.log("🗑️ Modalidades do evento removidas.");
-                    resolve();
-                }
+            db.query("DELETE FROM variations WHERE event_id = ?", [eventId], (err) => {
+                if (err) return reject(err);
+                resolve();
             });
         });
 
         // Apaga o evento principal
         await new Promise<void>((resolve, reject) => {
-            db.query("DELETE FROM eventos WHERE id = ?", [eventId], (err, result) => {
-                if (err) {
-                    console.error("❌ Erro ao deletar evento:", err.message);
-                    reject(err);
-                } else if ((result as any).affectedRows === 0) {
-                    return next(createError(404, "Evento não encontrado."));
-                } else {
-                    console.log("✅ Evento deletado com sucesso.");
-                    resolve();
-                }
+            db.query("DELETE FROM events WHERE id = ?", [eventId], (err) => {
+                if (err) return reject(err);
+                resolve();
             });
         });
 
-        // Limpa tags órfãs (que não estão mais vinculadas a nenhum evento)
+        // Limpa tags órfãs
         await new Promise<void>((resolve, reject) => {
             db.query(`
                 DELETE FROM tags
                 WHERE id NOT IN (SELECT DISTINCT tag_id FROM event_tags)
             `, (err) => {
-                if (err) {
-                    console.error("⚠️ Erro ao limpar tags órfãs:", err.message);
-                    reject(err);
-                } else {
-                    console.log("🧹 Tags órfãs removidas.");
-                    resolve();
-                }
+                if (err) return reject(err);
+                resolve();
             });
         });
 
-        res.status(200).json({ message: "Evento e dados relacionados deletados com sucesso." });
+        res.status(200).json({
+            message: "Evento e dados relacionados deletados com sucesso.",
+            eventId: eventId,
+            deletedBy: decoded.id
+        });
 
     } catch (error: any) {
-        console.error("❌ Erro inesperado ao deletar evento:", error.message);
+        console.error("❌ Erro ao deletar evento:", error.message);
         return next(createError(500, "Erro inesperado ao deletar evento."));
     }
 });
+
 
 // Buscar simples
 // router.get("/search", (req: Request, res: Response) => {
@@ -792,57 +1266,6 @@ router.delete("/delevento/:id", async (req: Request, res: Response, next: NextFu
 //         res.json({ places: rows, total });
 //     });
 // });
-
-//busca por tags
-router.get("/search", (req: Request, res: Response) => {
-    const search = (req.query.search as string) || "";
-
-    const query = `
-        SELECT 
-            e.id, e.title, e.start_date, e.status, e.location_name, e.full_address
-        FROM eventos e
-        JOIN event_tags et ON e.id = et.event_id
-        JOIN tags t ON et.tag_id = t.id
-        WHERE t.name LIKE ?
-        AND e.status = 'publicado'
-        AND e.visibility = 'publico'
-        GROUP BY e.id
-        ORDER BY e.start_date ASC
-    `;
-
-    db.query(query, [`%${search}%`], (err: QueryError | null, rows: any[]) => {
-        if (err) {
-            console.error("❌ Erro ao buscar eventos:", err.message);
-            return res.status(500).json({ error: "Erro ao buscar eventos." });
-        }
-
-        const formatDate = (dateInput: any) => {
-            const date = new Date(dateInput);
-            if (isNaN(date.getTime())) return "Data inválida";
-            const day = String(date.getDate()).padStart(2, "0");
-            const month = String(date.getMonth() + 1).padStart(2, "0");
-            const year = date.getFullYear();
-            return `${day}/${month}/${year}`;
-        };
-
-        const formattedEvents = rows.map((event: any) => {
-            return {
-                inscricoes: "Inscrições em breve!",
-                titulo: event.title,
-                data: formatDate(event.start_date),
-                local: `${event.location_name}, ${event.full_address}`,
-                evento_id: event.id,
-                botao: "Ver detalhes"
-            };
-        });
-
-        res.json({
-            resultados: formattedEvents,
-            total: formattedEvents.length
-        });
-    });
-});
-
 
 
 export default router;

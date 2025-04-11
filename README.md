@@ -20,9 +20,11 @@ Este projeto é uma api moderno de vendas feito com **nodejs**, focado em perfor
 src/
 ├── types/                      # Pasta Configuração TypesScript
 │   └── express-session.d.ts/   # Sessão de Login da API
-├── database/                   # Imagens, ícones, fontes, estilos globais
+├── database/                   # Banco de Dados
 │   └── db.ts/                  # Configuracao de Banco de dados Mysql ou Maria DB
 │   └── db.sql/                  # Exemplo de Banco de Dados Para Rodar API
+├── helpers/                   # Helpers
+│   └── dateUtils.ts/                  # Converte Padrao Brasileiro Para Padrao do Banco de dados e vice versa
 ├── middlewares                      # Pasta de Controle de autenticacao nivel de acesso e tratativa de erros
 │   ├── checkAuth.ts/        # Checar Autenticacao
 │   ├── checkRole.ts/           # Checar Nivel de Acesso
