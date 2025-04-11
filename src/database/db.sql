@@ -1,107 +1,124 @@
--- --------------------------------------------------------
--- Servidor:                     192.168.5.13
--- Versão do servidor:           10.11.11-MariaDB-0ubuntu0.24.04.2 - Ubuntu 24.04
--- OS do Servidor:               debian-linux-gnu
--- HeidiSQL Versão:              12.8.0.6908
--- --------------------------------------------------------
+CREATE TABLE events (
+    id INT AUTO_INCREMENT PRIMARY KEY,
 
-/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
-/*!40101 SET NAMES utf8 */;
-/*!50503 SET NAMES utf8mb4 */;
-/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
-/*!40103 SET TIME_ZONE='+00:00' */;
-/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
-/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
-/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+    -- Dados principais
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    highlight_image TEXT,
+    start_date DATE,
+    end_date DATE,
+    start_time TIME,
+    end_time TIME,
+    opening_datetime DATETIME,
+    closing_datetime DATETIME,
+
+    -- Local
+    location_name VARCHAR(255),
+    full_address TEXT,
+
+    -- Organizador
+    organizer_name VARCHAR(255),
+    organizer_site VARCHAR(255),
+    organizer_phone VARCHAR(20),
+
+    -- Info adicionais
+    general_info TEXT,
+    official_photos TEXT,           -- String separada por vírgula ou JSON
+    rules TEXT,
+    general_notice TEXT,
+    important_notice TEXT,
+
+    -- Flags
+    hide_price BOOLEAN DEFAULT FALSE,
+    status ENUM('publicado', 'rascunho') DEFAULT 'rascunho',
+    visibility ENUM('publico', 'privado') DEFAULT 'publico',
+
+    -- JSONs
+    sponsors JSON,                 -- Array de {title, link, image}
+    ads JSON,                      -- {image1, image2}
+    results JSON                   -- {title, pdf}
+);
 
 
--- Copiando estrutura do banco de dados para blackrun
-CREATE DATABASE IF NOT EXISTS `blackrun` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci */;
-USE `blackrun`;
+CREATE TABLE modalities (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    event_id INT NOT NULL,
+    title VARCHAR(255),
+    price DECIMAL(10,2),
+    route_description TEXT,
+    official_photo TEXT,            -- Link externo
+    FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+);
 
--- Copiando estrutura para tabela blackrun.events
-CREATE TABLE IF NOT EXISTS `events` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `title` varchar(255) NOT NULL,
-  `description` text DEFAULT NULL,
-  `highlight_image` text DEFAULT NULL,
-  `start_date` date DEFAULT NULL,
-  `end_date` date DEFAULT NULL,
-  `start_time` time DEFAULT NULL,
-  `end_time` time DEFAULT NULL,
-  `opening_datetime` datetime DEFAULT NULL,
-  `closing_datetime` datetime DEFAULT NULL,
-  `location_name` varchar(255) DEFAULT NULL,
-  `full_address` text DEFAULT NULL,
-  `organizer_name` varchar(255) DEFAULT NULL,
-  `organizer_site` varchar(255) DEFAULT NULL,
-  `organizer_phone` varchar(20) DEFAULT NULL,
-  `general_info` text DEFAULT NULL,
-  `official_photos` text DEFAULT NULL,
-  `rules` text DEFAULT NULL,
-  `general_notice` text DEFAULT NULL,
-  `important_notice` text DEFAULT NULL,
-  `hide_price` tinyint(1) DEFAULT 0,
-  `status` enum('publicado','rascunho') DEFAULT 'rascunho',
-  `visibility` enum('publico','privado') DEFAULT 'publico',
-  `sponsors` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`sponsors`)),
-  `ads` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`ads`)),
-  `results` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`results`)),
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- Exportação de dados foi desmarcado.
+CREATE TABLE tags (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50)
+);
 
--- Copiando estrutura para tabela blackrun.event_tags
-CREATE TABLE IF NOT EXISTS `event_tags` (
-  `event_id` int(11) NOT NULL,
-  `tag_id` int(11) NOT NULL,
-  PRIMARY KEY (`event_id`,`tag_id`),
-  KEY `tag_id` (`tag_id`),
-  CONSTRAINT `event_tags_ibfk_1` FOREIGN KEY (`event_id`) REFERENCES `events` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `event_tags_ibfk_2` FOREIGN KEY (`tag_id`) REFERENCES `tags` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE event_tags (
+    event_id INT NOT NULL,
+    tag_id INT NOT NULL,
+    PRIMARY KEY (event_id, tag_id),
+    FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+    FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+);
 
--- Exportação de dados foi desmarcado.
+{
+  "title": "Desafio das Trilhas",
+  "description": "Corrida em trilha com diversos níveis.",
+  "highlight_image": "https://site.com/img.jpg",
+  "start_date": "2025-08-10",
+  "end_date": "2025-08-10",
+  "start_time": "07:00",
+  "end_time": "12:00",
+  "opening_datetime": "2025-08-01T08:00:00",
+  "closing_datetime": "2025-08-09T18:00:00",
+  "location_name": "Parque Natural",
+  "full_address": "Estrada das Trilhas, KM 12 - Serra Verde",
+  "organizer_name": "Trail Eventos",
+  "organizer_site": "https://traileventos.com",
+  "organizer_phone": "(31) 99999-8888",
+  "general_info": "Use tênis apropriado.",
+  "official_photos": "https://site.com/foto1.jpg,https://site.com/foto2.jpg",
+  "rules": "É obrigatório o uso de número de peito.",
+  "general_notice": "Evite deixar lixo na trilha.",
+  "important_notice": "Chegar 1h antes do início.",
+  "hide_price": false,
+  "status": "publicado",
+  "visibility": "publico",
+  "sponsors": [
+    {
+      "title": "Montanha Co.",
+      "link": "https://montanha.com",
+      "image": "https://montanha.com/logo.png"
+    }
+  ],
+  "ads": {
+    "image1": "https://site.com/ads/ad1.jpg",
+    "image2": "https://site.com/ads/ad2.jpg"
+  },
+  "results": {
+    "title": "Resultados Gerais",
+    "pdf": "https://site.com/resultados.pdf"
+  },
+  "modalities": [
+    {
+      "title": "Trilha Curta - 5KM",
+      "price": 70,
+      "route_description": "Trilha leve, terreno plano.",
+      "official_photo": "https://site.com/percurso/5km.jpg"
+    },
+    {
+      "title": "Trilha Longa - 10KM",
+      "price": 100,
+      "route_description": "Subidas, terreno irregular.",
+      "official_photo": "https://site.com/percurso/10km.jpg"
+    }
+  ],
+  "tags": ["corrida", "trilha", "aventura"]
+}
 
--- Copiando estrutura para tabela blackrun.modalities
-CREATE TABLE IF NOT EXISTS `modalities` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `event_id` int(11) NOT NULL,
-  `title` varchar(255) DEFAULT NULL,
-  `price` decimal(10,2) DEFAULT NULL,
-  `route_description` text DEFAULT NULL,
-  `official_photo` text DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `event_id` (`event_id`),
-  CONSTRAINT `modalities_ibfk_1` FOREIGN KEY (`event_id`) REFERENCES `events` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=43 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- Exportação de dados foi desmarcado.
-
--- Copiando estrutura para tabela blackrun.places
-CREATE TABLE IF NOT EXISTS `places` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `image` text DEFAULT NULL,
-  `name` varchar(100) DEFAULT NULL,
-  `address` varchar(100) DEFAULT NULL,
-  `address2` varchar(100) DEFAULT NULL,
-  `state` varchar(100) DEFAULT NULL,
-  `city` varchar(100) DEFAULT NULL,
-  `items` text DEFAULT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=23 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- Exportação de dados foi desmarcado.
-
--- Copiando estrutura para tabela blackrun.tags
-CREATE TABLE IF NOT EXISTS `tags` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `name` varchar(50) DEFAULT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=64 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- Exportação de dados foi desmarcado.
 
 -- Copiando estrutura para tabela blackrun.users
 CREATE TABLE IF NOT EXISTS `users` (
