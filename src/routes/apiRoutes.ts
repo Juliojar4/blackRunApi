@@ -29,7 +29,7 @@ router.get("/", (req: Request, res: Response) => {
 });
 
 // Registro Completo
-router.post("/novousuario", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.post("/newuser", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const {
         nome,
         sobrenome,
@@ -99,7 +99,7 @@ router.post("/novousuario", async (req: Request, res: Response, next: NextFuncti
 });
 
 //editar informacoes do usuario
-router.put("/usuario/:id", checkAuth, checkRole(["admin", "events_owner", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.put("/user/:id", checkAuth, checkRole(["admin", "events_owner", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const { id } = req.params;
     const userId = (req as any).user.id; // Agora 'req.user' contém as informações do usuário decodificadas pelo middleware 'checkAuth'
     const requesterRole = (req as any).user.role;
@@ -214,7 +214,7 @@ router.put("/usuario/:id", checkAuth, checkRole(["admin", "events_owner", "user"
 
 
 //editar permissoes do usuario (usando checkAuth e checkRole)
-router.put("/usuario/role/:id", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.put("/user/role/:id", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const { id } = req.params;
     const { role } = req.body;
     const requesterRole = (req as any).user.role;
@@ -264,7 +264,7 @@ router.put("/usuario/role/:id", checkAuth, checkRole(["admin", "events_owner"]),
 });
 
 //apagar conta
-router.delete("/apagarusuario/:id", checkAuth, checkRole(["admin", "events_owner", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.delete("/user/delete/:id", checkAuth, checkRole(["admin", "events_owner", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const { id } = req.params;
     const requesterRole = (req as any).user.role;
     const requesterId = (req as any).user.id;
@@ -404,78 +404,6 @@ router.post("/login", loginLimiter, async (req: Request, res: Response, next: Ne
     }
 });
 
-
-// Login sem verificaco de força bruta
-// router.post("/login", async (req: Request, res: Response, next: NextFunction) => {
-//     const { email, password } = req.body;
-
-//     try {
-//         // Verifica se o email e senha foram fornecidos
-//         if (!email || !password) {
-//             return next(createError(400, "Email e senha são obrigatórios"));
-//         }
-
-//         // Consulta ao banco de dados para verificar o usuário
-//         const query = "SELECT * FROM users WHERE email = ?";
-//         const [results]: any[] = await db.promise().query(query, [email]);
-
-//         if (results.length === 0) {
-//             return next(createError(401, "Verifique seus dados"));
-//         }
-
-//         const user = results[0];
-
-//         // Verificação da senha
-//         const match = await bcrypt.compare(password, user.password);
-//         if (!match) {
-//             return next(createError(401, "Senha incorreta"));
-//         }
-
-//         // Criação do token JWT
-//         const token = jwt.sign(
-//             {
-//                 id: user.id,
-//                 name: user.first_name,
-//                 role: user.role
-//             },
-//             JWT_SECRET,  // Utilizando a variável do .env
-//             { expiresIn: "1d" }
-//         );
-
-//         // Configuração da sessão
-//         (req.session as any).userId = user.id;
-//         (req.session as any).userName = user.first_name;
-
-//         // Configuração do cookie
-//         res.cookie("token", token, {
-//             httpOnly: true,
-//             secure: process.env.NODE_ENV === "production",
-//             maxAge: 24 * 60 * 60 * 1000 // 1 dia
-//         });
-
-//         // Resposta com sucesso
-//         res.json({
-//             message: "Login realizado com sucesso",
-//             token,
-//             user: {
-//                 id: user.id,
-//                 name: user.first_name,
-//                 role: user.role
-//             }
-//         });
-//     } catch (error: any) {
-//         // Caso o erro seja gerado pelo createError, passa para o next
-//         if (error.status) {
-//             return next(error);
-//         }
-
-//         // Caso seja um erro inesperado, retorna erro genérico 500
-//         console.error(error); // Log do erro para depuração
-//         return next(createError(500, "Erro interno ao fazer login"));
-//     }
-// });
-
-
 // Logout
 router.get("/logout", (req: Request, res: Response) => {
     req.session.destroy((err) => {
@@ -485,359 +413,8 @@ router.get("/logout", (req: Request, res: Response) => {
     });
 });
 
-// Buscar todos os eventos retorna tudo sem filtro
-// router.get("/eventos", (req: Request, res: Response) => {
-//     db.query("SELECT * FROM events", (err: QueryError | null, rows: any[]) => {
-//         if (err) return res.status(500).json({ error: "Erro ao buscar eventos" });
-
-//         const total = rows.length;
-//         res.json({ events: rows, total });
-//     });
-// });
-
-//api de busca
-router.get("/search", (req: Request, res: Response, next: NextFunction) => {
-    const term = (req.query.term as string) || "";
-    const tags = (req.query.tags as string) || "";
-    const date = (req.query.date as string) || "";
-
-    const filters: string[] = [];
-    const values: any[] = [];
-
-    // Filtro por termo (título ou descrição)
-    if (term) {
-        filters.push("(e.title LIKE ? OR e.description LIKE ?)");
-        values.push(`%${term}%`, `%${term}%`);
-    }
-
-    // Filtro por tags
-    if (tags) {
-        const tagList = tags.split(",").map(tag => tag.trim());
-        const tagPlaceholders = tagList.map(() => "?").join(",");
-        filters.push(`t.name IN (${tagPlaceholders})`);
-        values.push(...tagList);
-    }
-
-    // Filtro por data
-    if (date) {
-        filters.push("DATE(e.eventstart_datetime) = ?");
-        values.push(date);
-    }
-
-    // Base query
-    const query = `
-        SELECT DISTINCT 
-            e.id, 
-            e.title, 
-            e.description,
-            e.highlight_image, 
-            e.eventstart_datetime, 
-            e.eventend_datetime, 
-            e.opening_datetime, 
-            e.closing_datetime, 
-            e.location_name, 
-            e.address, 
-            e.address_number, 
-            e.address_neighborhood, 
-            e.city, 
-            e.state, 
-            e.country
-        FROM events e
-        LEFT JOIN events_tags et ON e.id = et.event_id
-        LEFT JOIN tags t ON et.tag_id = t.id
-        WHERE e.status = 'publicado'
-        AND e.visibility = 'publico'
-        ${filters.length ? "AND " + filters.join(" AND ") : ""}
-        ORDER BY e.eventstart_datetime ASC
-    `;
-
-    db.query(query, values, (err: QueryError | null, rows: any[]) => {
-        if (err) {
-            console.error("Erro ao buscar eventos:", err.message);
-            return next(createError(500, "Erro ao buscar eventos"));
-        }
-
-        if (rows.length === 0) {
-            return next(createError(404, "Nenhum evento encontrado"));
-        }
-
-        const formatDate = (dateInput: any) => {
-            const date = new Date(dateInput);
-            if (isNaN(date.getTime())) return "Data inválida";
-            const day = String(date.getDate()).padStart(2, "0");
-            const month = String(date.getMonth() + 1).padStart(2, "0");
-            const year = date.getFullYear();
-            return `${day}/${month}/${year}`;
-        };
-
-        const formattedEvents = rows.map((event: any) => ({
-            id: event.id,
-            title: event.title,
-            description: event.description,
-            highlight_image: event.highlight_image,
-            start_date: formatDate(event.eventstart_datetime),
-            end_date: formatDate(event.eventend_datetime),
-            opening_datetime: formatDate(event.opening_datetime),
-            closing_datetime: formatDate(event.closing_datetime),
-            location: {
-                name: event.location_name,
-                address: {
-                    street: event.address,
-                    number: event.address_number,
-                    neighborhood: event.address_neighborhood,
-                    city: event.city,
-                    state: event.state,
-                    country: event.country
-                }
-            }
-        }));
-
-        res.json({ events: formattedEvents, total: formattedEvents.length });
-    });
-});
-
-
-
-
-//api de todos os eventos so retorna essencial
-router.get("/eventos", (req: Request, res: Response) => {
-    // Query otimizada, selecionando apenas os campos necessários, incluindo os campos datetime
-    const query = `
-        SELECT 
-            id, 
-            title, 
-            highlight_image, 
-            eventstart_datetime, 
-            eventend_datetime, 
-            opening_datetime, 
-            closing_datetime, 
-            location_name, 
-            address, 
-            address_number, 
-            address_neighborhood, 
-            city, 
-            state, 
-            country
-        FROM events
-        WHERE status = 'publicado' AND visibility = 'publico'
-    `;
-    
-    db.query(query, (err: QueryError | null, rows: any[]) => {
-        if (err) return res.status(500).json({ error: "Erro ao buscar eventos" });
-
-        if (rows.length === 0) {
-            return res.status(404).json({ error: "Nenhum evento encontrado" });
-        }
-
-        // Formatando as datas dos eventos retornados
-        const formattedEvents = rows.map((event) => ({
-            id: event.id,
-            title: event.title,
-            highlight_image: event.highlight_image,
-            start_date: formatDate(event.eventstart_datetime),
-            end_date: formatDate(event.eventend_datetime),
-            opening_datetime: formatDate(event.opening_datetime),
-            closing_datetime: formatDate(event.closing_datetime),
-            location: {
-                name: event.location_name,
-                address: {
-                    street: event.address,
-                    number: event.address_number,
-                    neighborhood: event.address_neighborhood,
-                    city: event.city,
-                    state: event.state,
-                    country: event.country
-                }
-            }
-        }));
-
-        const total = formattedEvents.length;
-        res.json({ events: formattedEvents, total });
-    });
-});
-
-//retorno eventos futuros
-router.get("/eventos/futuros", (req: Request, res: Response, next: NextFunction) => {
-    const query = `
-        SELECT 
-            id, 
-            title, 
-            highlight_image, 
-            eventstart_datetime, 
-            eventend_datetime, 
-            opening_datetime, 
-            closing_datetime, 
-            location_name, 
-            address, 
-            address_number, 
-            address_neighborhood, 
-            city, 
-            state, 
-            country
-        FROM events
-        WHERE status = 'publicado' 
-            AND visibility = 'publico'
-            AND eventstart_datetime > NOW()
-    `;
-    
-    db.query(query, (err: QueryError | null, rows: any[]) => {
-        if (err) return next(createError(500, "Erro ao buscar eventos futuros"));
-
-        if (rows.length === 0) {
-            return next(createError(404, "Nenhum evento futuro encontrado"));
-        }
-
-        // Formatando as datas dos eventos retornados
-        const formattedEvents = rows.map((event) => ({
-            id: event.id,
-            title: event.title,
-            highlight_image: event.highlight_image,
-            start_date: formatDate(event.eventstart_datetime),
-            end_date: formatDate(event.eventend_datetime),
-            opening_datetime: formatDate(event.opening_datetime),
-            closing_datetime: formatDate(event.closing_datetime),
-            location: {
-                name: event.location_name,
-                address: {
-                    street: event.address,
-                    number: event.address_number,
-                    neighborhood: event.address_neighborhood,
-                    city: event.city,
-                    state: event.state,
-                    country: event.country
-                }
-            }
-        }));
-
-        const total = formattedEvents.length;
-        res.json({ events: formattedEvents, total });
-    });
-});
-
-router.get("/eventos/passados", (req: Request, res: Response, next: NextFunction) => {
-    const query = `
-        SELECT 
-            id, 
-            title, 
-            highlight_image, 
-            eventstart_datetime, 
-            eventend_datetime, 
-            opening_datetime, 
-            closing_datetime, 
-            location_name, 
-            address, 
-            address_number, 
-            address_neighborhood, 
-            city, 
-            state, 
-            country
-        FROM events
-        WHERE status = 'publicado' 
-            AND visibility = 'publico'
-            AND eventend_datetime < NOW()
-    `;
-    
-    db.query(query, (err: QueryError | null, rows: any[]) => {
-        if (err) return next(createError(500, "Erro ao buscar eventos passados"));
-
-        if (rows.length === 0) {
-            return next(createError(404, "Nenhum evento passado encontrado"));
-        }
-
-        // Formatando as datas dos eventos retornados
-        const formattedEvents = rows.map((event) => ({
-            id: event.id,
-            title: event.title,
-            highlight_image: event.highlight_image,
-            start_date: formatDate(event.eventstart_datetime),
-            end_date: formatDate(event.eventend_datetime),
-            opening_datetime: formatDate(event.opening_datetime),
-            closing_datetime: formatDate(event.closing_datetime),
-            location: {
-                name: event.location_name,
-                address: {
-                    street: event.address,
-                    number: event.address_number,
-                    neighborhood: event.address_neighborhood,
-                    city: event.city,
-                    state: event.state,
-                    country: event.country
-                }
-            }
-        }));
-
-        const total = formattedEvents.length;
-        res.json({ events: formattedEvents, total });
-    });
-});
-
-//retornar todos os dados de um evento
-router.get("/evento/:id", (req: Request, res: Response, next: Function) => {
-    const { id } = req.params; // Pega o ID do evento pela URL
-
-    // Query para pegar os dados do evento específico
-    db.query(`
-        SELECT 
-            id, 
-            title, 
-            eventstart_datetime, 
-            eventend_datetime, 
-            opening_datetime, 
-            closing_datetime, 
-            highlight_image, 
-            location_name, 
-            address, 
-            address_number, 
-            address_neighborhood, 
-            city, 
-            state, 
-            country
-        FROM events
-        WHERE id = ?`, 
-        [id], 
-        (err: QueryError | null, rows: any[]) => {
-            if (err) return next(createError(500, "Erro interno ao buscar evento"));
-
-            // Se o evento não for encontrado
-            if (rows.length === 0) {
-                return next(createError(404, "Evento não encontrado"));
-            }
-
-            const event = rows[0];
-
-            // Formatando os dados do evento com as datas e endereço detalhado
-            const formattedEvent = {
-                id: event.id,
-                title: event.title,
-                start_date: formatDate(event.eventstart_datetime),
-                end_date: formatDate(event.eventend_datetime),
-                opening_datetime: formatDate(event.opening_datetime),
-                closing_datetime: formatDate(event.closing_datetime),
-                highlight_image: event.highlight_image,
-                location: {
-                    name: event.location_name,
-                    address: {
-                        street: event.address,
-                        number: event.address_number,
-                        neighborhood: event.address_neighborhood,
-                        city: event.city,
-                        state: event.state,
-                        country: event.country
-                    }
-                }
-            };
-
-            // Retornar o evento formatado
-            res.json({ event: formattedEvent });
-        });
-});
-
-
 //novo evento
-router.post(
-    "/novoevento",
-    checkAuth,
-    checkRole(["admin", "events_owner"]),
+router.post("/newevent", checkAuth, checkRole(["admin", "events_owner"]),
     async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       const {
         title,
@@ -1010,7 +587,7 @@ router.post(
 
 //editar evento
 // Editar evento
-router.put("/evento/:id", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.put("/events/edit/:id", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const { id } = req.params;
     const requester = (req as any).user;
     const requesterRole = requester.role;
@@ -1126,7 +703,7 @@ router.put("/evento/:id", checkAuth, checkRole(["admin", "events_owner"]), async
 
   
 // Editar variações do evento
-router.put("/evento/:id/variations", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.put("/variations/edit/:id", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const { id } = req.params;  // id do evento
     const requester = (req as any).user;
     const requesterRole = requester.role;
@@ -1238,7 +815,7 @@ router.put("/evento/:id/variations", checkAuth, checkRole(["admin", "events_owne
   
   
 // Editar tags do evento
-router.put("/evento/:id/tags", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.put("/tags/edit/:id", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const { id } = req.params;  // id do evento
     const requester = (req as any).user;
     const requesterRole = requester.role;
@@ -1331,14 +908,9 @@ router.put("/evento/:id/tags", checkAuth, checkRole(["admin", "events_owner"]), 
     }
 });
 
-  
-
-
-
-
 
 //deletar evento
-router.delete("/delevento/:id", checkAuth, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.delete("/delevent/:id", checkAuth, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const eventId = req.params.id;
     const requester = (req as any).user;
     const requesterRole = requester.role;
@@ -1422,7 +994,342 @@ router.delete("/delevento/:id", checkAuth, async (req: Request, res: Response, n
     }
 });
 
+//api de busca
+router.get("/search", (req: Request, res: Response, next: NextFunction) => {
+    const term = (req.query.term as string) || "";
+    const tags = (req.query.tags as string) || "";
+    const date = (req.query.date as string) || "";
 
+    const filters: string[] = [];
+    const values: any[] = [];
+
+    // Filtro por termo (título ou descrição)
+    if (term) {
+        filters.push("(e.title LIKE ? OR e.description LIKE ?)");
+        values.push(`%${term}%`, `%${term}%`);
+    }
+
+    // Filtro por tags
+    if (tags) {
+        const tagList = tags.split(",").map(tag => tag.trim());
+        const tagPlaceholders = tagList.map(() => "?").join(",");
+        filters.push(`t.name IN (${tagPlaceholders})`);
+        values.push(...tagList);
+    }
+
+    // Filtro por data
+    if (date) {
+        filters.push("DATE(e.eventstart_datetime) = ?");
+        values.push(date);
+    }
+
+    // Base query
+    const query = `
+        SELECT DISTINCT 
+            e.id, 
+            e.title, 
+            e.description,
+            e.highlight_image, 
+            e.eventstart_datetime, 
+            e.eventend_datetime, 
+            e.opening_datetime, 
+            e.closing_datetime, 
+            e.location_name, 
+            e.address, 
+            e.address_number, 
+            e.address_neighborhood, 
+            e.city, 
+            e.state, 
+            e.country
+        FROM events e
+        LEFT JOIN events_tags et ON e.id = et.event_id
+        LEFT JOIN tags t ON et.tag_id = t.id
+        WHERE e.status = 'publicado'
+        AND e.visibility = 'publico'
+        ${filters.length ? "AND " + filters.join(" AND ") : ""}
+        ORDER BY e.eventstart_datetime ASC
+    `;
+
+    db.query(query, values, (err: QueryError | null, rows: any[]) => {
+        if (err) {
+            console.error("Erro ao buscar eventos:", err.message);
+            return next(createError(500, "Erro ao buscar eventos"));
+        }
+
+        if (rows.length === 0) {
+            return next(createError(404, "Nenhum evento encontrado"));
+        }
+
+        const formatDate = (dateInput: any) => {
+            const date = new Date(dateInput);
+            if (isNaN(date.getTime())) return "Data inválida";
+            const day = String(date.getDate()).padStart(2, "0");
+            const month = String(date.getMonth() + 1).padStart(2, "0");
+            const year = date.getFullYear();
+            return `${day}/${month}/${year}`;
+        };
+
+        const formattedEvents = rows.map((event: any) => ({
+            id: event.id,
+            title: event.title,
+            description: event.description,
+            highlight_image: event.highlight_image,
+            start_date: formatDate(event.eventstart_datetime),
+            end_date: formatDate(event.eventend_datetime),
+            opening_datetime: formatDate(event.opening_datetime),
+            closing_datetime: formatDate(event.closing_datetime),
+            location: {
+                name: event.location_name,
+                address: {
+                    street: event.address,
+                    number: event.address_number,
+                    neighborhood: event.address_neighborhood,
+                    city: event.city,
+                    state: event.state,
+                    country: event.country
+                }
+            }
+        }));
+
+        res.json({ events: formattedEvents, total: formattedEvents.length });
+    });
+});
+
+
+
+
+//api de todos os eventos so retorna essencial
+router.get("/events", (req: Request, res: Response) => {
+    // Query otimizada, selecionando apenas os campos necessários, incluindo os campos datetime
+    const query = `
+        SELECT 
+            id, 
+            title, 
+            highlight_image, 
+            eventstart_datetime, 
+            eventend_datetime, 
+            opening_datetime, 
+            closing_datetime, 
+            location_name, 
+            address, 
+            address_number, 
+            address_neighborhood, 
+            city, 
+            state, 
+            country
+        FROM events
+        WHERE status = 'publicado' AND visibility = 'publico'
+    `;
+    
+    db.query(query, (err: QueryError | null, rows: any[]) => {
+        if (err) return res.status(500).json({ error: "Erro ao buscar eventos" });
+
+        if (rows.length === 0) {
+            return res.status(404).json({ error: "Nenhum evento encontrado" });
+        }
+
+        // Formatando as datas dos eventos retornados
+        const formattedEvents = rows.map((event) => ({
+            id: event.id,
+            title: event.title,
+            highlight_image: event.highlight_image,
+            start_date: formatDate(event.eventstart_datetime),
+            end_date: formatDate(event.eventend_datetime),
+            opening_datetime: formatDate(event.opening_datetime),
+            closing_datetime: formatDate(event.closing_datetime),
+            location: {
+                name: event.location_name,
+                address: {
+                    street: event.address,
+                    number: event.address_number,
+                    neighborhood: event.address_neighborhood,
+                    city: event.city,
+                    state: event.state,
+                    country: event.country
+                }
+            }
+        }));
+
+        const total = formattedEvents.length;
+        res.json({ events: formattedEvents, total });
+    });
+});
+
+//retorno eventos futuros
+router.get("/events/future", (req: Request, res: Response, next: NextFunction) => {
+    const query = `
+        SELECT 
+            id, 
+            title, 
+            highlight_image, 
+            eventstart_datetime, 
+            eventend_datetime, 
+            opening_datetime, 
+            closing_datetime, 
+            location_name, 
+            address, 
+            address_number, 
+            address_neighborhood, 
+            city, 
+            state, 
+            country
+        FROM events
+        WHERE status = 'publicado' 
+            AND visibility = 'publico'
+            AND eventstart_datetime > NOW()
+    `;
+    
+    db.query(query, (err: QueryError | null, rows: any[]) => {
+        if (err) return next(createError(500, "Erro ao buscar eventos futuros"));
+
+        if (rows.length === 0) {
+            return next(createError(404, "Nenhum evento futuro encontrado"));
+        }
+
+        // Formatando as datas dos eventos retornados
+        const formattedEvents = rows.map((event) => ({
+            id: event.id,
+            title: event.title,
+            highlight_image: event.highlight_image,
+            start_date: formatDate(event.eventstart_datetime),
+            end_date: formatDate(event.eventend_datetime),
+            opening_datetime: formatDate(event.opening_datetime),
+            closing_datetime: formatDate(event.closing_datetime),
+            location: {
+                name: event.location_name,
+                address: {
+                    street: event.address,
+                    number: event.address_number,
+                    neighborhood: event.address_neighborhood,
+                    city: event.city,
+                    state: event.state,
+                    country: event.country
+                }
+            }
+        }));
+
+        const total = formattedEvents.length;
+        res.json({ events: formattedEvents, total });
+    });
+});
+
+router.get("/events/past", (req: Request, res: Response, next: NextFunction) => {
+    const query = `
+        SELECT 
+            id, 
+            title, 
+            highlight_image, 
+            eventstart_datetime, 
+            eventend_datetime, 
+            opening_datetime, 
+            closing_datetime, 
+            location_name, 
+            address, 
+            address_number, 
+            address_neighborhood, 
+            city, 
+            state, 
+            country
+        FROM events
+        WHERE status = 'publicado' 
+            AND visibility = 'publico'
+            AND eventend_datetime < NOW()
+    `;
+    
+    db.query(query, (err: QueryError | null, rows: any[]) => {
+        if (err) return next(createError(500, "Erro ao buscar eventos passados"));
+
+        if (rows.length === 0) {
+            return next(createError(404, "Nenhum evento passado encontrado"));
+        }
+
+        // Formatando as datas dos eventos retornados
+        const formattedEvents = rows.map((event) => ({
+            id: event.id,
+            title: event.title,
+            highlight_image: event.highlight_image,
+            start_date: formatDate(event.eventstart_datetime),
+            end_date: formatDate(event.eventend_datetime),
+            opening_datetime: formatDate(event.opening_datetime),
+            closing_datetime: formatDate(event.closing_datetime),
+            location: {
+                name: event.location_name,
+                address: {
+                    street: event.address,
+                    number: event.address_number,
+                    neighborhood: event.address_neighborhood,
+                    city: event.city,
+                    state: event.state,
+                    country: event.country
+                }
+            }
+        }));
+
+        const total = formattedEvents.length;
+        res.json({ events: formattedEvents, total });
+    });
+});
+
+//retornar todos os dados de um evento
+router.get("/event/:id", (req: Request, res: Response, next: Function) => {
+    const { id } = req.params; // Pega o ID do evento pela URL
+
+    // Query para pegar os dados do evento específico
+    db.query(`
+        SELECT 
+            id, 
+            title, 
+            eventstart_datetime, 
+            eventend_datetime, 
+            opening_datetime, 
+            closing_datetime, 
+            highlight_image, 
+            location_name, 
+            address, 
+            address_number, 
+            address_neighborhood, 
+            city, 
+            state, 
+            country
+        FROM events
+        WHERE id = ?`, 
+        [id], 
+        (err: QueryError | null, rows: any[]) => {
+            if (err) return next(createError(500, "Erro interno ao buscar evento"));
+
+            // Se o evento não for encontrado
+            if (rows.length === 0) {
+                return next(createError(404, "Evento não encontrado"));
+            }
+
+            const event = rows[0];
+
+            // Formatando os dados do evento com as datas e endereço detalhado
+            const formattedEvent = {
+                id: event.id,
+                title: event.title,
+                start_date: formatDate(event.eventstart_datetime),
+                end_date: formatDate(event.eventend_datetime),
+                opening_datetime: formatDate(event.opening_datetime),
+                closing_datetime: formatDate(event.closing_datetime),
+                highlight_image: event.highlight_image,
+                location: {
+                    name: event.location_name,
+                    address: {
+                        street: event.address,
+                        number: event.address_number,
+                        neighborhood: event.address_neighborhood,
+                        city: event.city,
+                        state: event.state,
+                        country: event.country
+                    }
+                }
+            };
+
+            // Retornar o evento formatado
+            res.json({ event: formattedEvent });
+        });
+});
 
 // Buscar simples
 // router.get("/search", (req: Request, res: Response) => {
@@ -1433,6 +1340,86 @@ router.delete("/delevento/:id", checkAuth, async (req: Request, res: Response, n
 
 //         const total = rows.length;
 //         res.json({ places: rows, total });
+//     });
+// });
+
+// Login sem verificaco de força bruta
+// router.post("/login", async (req: Request, res: Response, next: NextFunction) => {
+//     const { email, password } = req.body;
+
+//     try {
+//         // Verifica se o email e senha foram fornecidos
+//         if (!email || !password) {
+//             return next(createError(400, "Email e senha são obrigatórios"));
+//         }
+
+//         // Consulta ao banco de dados para verificar o usuário
+//         const query = "SELECT * FROM users WHERE email = ?";
+//         const [results]: any[] = await db.promise().query(query, [email]);
+
+//         if (results.length === 0) {
+//             return next(createError(401, "Verifique seus dados"));
+//         }
+
+//         const user = results[0];
+
+//         // Verificação da senha
+//         const match = await bcrypt.compare(password, user.password);
+//         if (!match) {
+//             return next(createError(401, "Senha incorreta"));
+//         }
+
+//         // Criação do token JWT
+//         const token = jwt.sign(
+//             {
+//                 id: user.id,
+//                 name: user.first_name,
+//                 role: user.role
+//             },
+//             JWT_SECRET,  // Utilizando a variável do .env
+//             { expiresIn: "1d" }
+//         );
+
+//         // Configuração da sessão
+//         (req.session as any).userId = user.id;
+//         (req.session as any).userName = user.first_name;
+
+//         // Configuração do cookie
+//         res.cookie("token", token, {
+//             httpOnly: true,
+//             secure: process.env.NODE_ENV === "production",
+//             maxAge: 24 * 60 * 60 * 1000 // 1 dia
+//         });
+
+//         // Resposta com sucesso
+//         res.json({
+//             message: "Login realizado com sucesso",
+//             token,
+//             user: {
+//                 id: user.id,
+//                 name: user.first_name,
+//                 role: user.role
+//             }
+//         });
+//     } catch (error: any) {
+//         // Caso o erro seja gerado pelo createError, passa para o next
+//         if (error.status) {
+//             return next(error);
+//         }
+
+//         // Caso seja um erro inesperado, retorna erro genérico 500
+//         console.error(error); // Log do erro para depuração
+//         return next(createError(500, "Erro interno ao fazer login"));
+//     }
+// });
+
+// Buscar todos os eventos retorna tudo sem filtro
+// router.get("/eventos", (req: Request, res: Response) => {
+//     db.query("SELECT * FROM events", (err: QueryError | null, rows: any[]) => {
+//         if (err) return res.status(500).json({ error: "Erro ao buscar eventos" });
+
+//         const total = rows.length;
+//         res.json({ events: rows, total });
 //     });
 // });
 
