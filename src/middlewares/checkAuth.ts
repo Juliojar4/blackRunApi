@@ -19,13 +19,13 @@ export function checkAuth(req: Request, res: Response, next: NextFunction): void
 
   if (!token) {
     // Utilizando http-errors para erro de Token não fornecido
-    return next(createError(401, "Token não fornecido"));
+    return next(createError(401, "usuario não logado"));
   }
 
   jwt.verify(token, JWT_SECRET, (err, decoded) => {
     if (err) {
       // Utilizando http-errors para erro de Token inválido
-      return next(createError(403, "Token inválido"));
+      return next(createError(403, "sessão Expirada"));
     }
 
     (req as any).user = decoded; // Salvando o usuário decodificado no req

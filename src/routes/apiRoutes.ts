@@ -94,6 +94,7 @@ router.post("/novousuario", async (req: Request, res: Response, next: NextFuncti
     }
 });
 
+//editar informacoes do usuario
 router.put("/usuario/:id", checkAuth, checkRole(["master", "admin", "donoevento", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const { id } = req.params;
     const userId = (req as any).user.id; // Agora 'req.user' contém as informações do usuário decodificadas pelo middleware 'checkAuth'
@@ -212,75 +213,52 @@ router.put("/usuario/:id", checkAuth, checkRole(["master", "admin", "donoevento"
 });
 
 
-router.put("/usuario/role/:id", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    // 🔒 1. Verificar autenticação
-    const authHeader = req.headers["authorization"];
-    const cookieToken = req.cookies?.token;
+//editar permissoes do usuario (usando checkAuth e checkRole)
+router.put("/usuario/role/:id", checkAuth, checkRole(["master", "admin", "donoevento"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const { id } = req.params;
+    const { role } = req.body;
+    const requesterRole = (req as any).user.role;
+    const requesterId = (req as any).user.id;
 
-    let token: string | undefined;
-
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-        token = authHeader.split(" ")[1];
-    } else if (cookieToken) {
-        token = cookieToken;
-    }
-
-    if (!token) {
-        return next(createError(401, "Voce precisa estar logado"));
-    }
-
-    let decoded: any;
-    try {
-        decoded = jwt.verify(token, JWT_SECRET);
-    } catch (err) {
-        return next(createError(403, "Voce precisa estar logado"));
-    }
-
-    // 🔐 2. Verificar se o role do usuário autenticado permite editar o role do outro usuário
-    const allowedRoles = ["master", "admin", "donoevento"];
-
+    const allowedNewRoles = ["admin", "donoevento", "user"];
     const roleHierarchy: { [key: string]: number } = {
-        "master": 3,
-        "admin": 2,
-        "donoevento": 1
+        "master": 4,
+        "admin": 3,
+        "donoevento": 2,
+        "user": 1
     };
 
-    // Validar se o role do usuário autenticado está no sistema
-    if (!roleHierarchy[decoded.role]) {
-        return next(createError(403, "Permissão insuficiente para editar role."));
-    }
-
-    const { id } = req.params;  // ID do usuário a ter o `role` alterado
-    const { role } = req.body;  // Novo role
-
-    // Validar se o novo `role` é permitido
-    const allowedNewRoles = ["admin", "donoevento"];
+    // 1. Verificar se o novo role é permitido
     if (!allowedNewRoles.includes(role)) {
-        return next(createError(400, "Role inválido. Somente 'admin' e 'donoevento' são permitidos."));
+        return next(createError(400, "Role inválido. Apenas 'admin', 'donoevento' e 'user' são permitidos."));
     }
 
-    // Verificar se o usuário autenticado tem permissão para editar o usuário
-    // O usuário pode editar somente se o role do usuário a ser editado for igual ou inferior ao seu
-    const userToEditQuery = `SELECT role FROM users WHERE id = ?`;
+    // 2. Impedir user e donoevento de alterar cargos
+    if (requesterRole === "user" || requesterRole === "donoevento") {
+        return next(createError(403, "Você não tem permissão para alterar cargos."));
+    }
 
-    db.query(userToEditQuery, [id], (err: QueryError | null, result: any) => {
-        if (err) {
-            console.error("❌ Erro ao consultar usuário para editar role:", err?.message || err);
-            return next(createError(500, "Erro ao consultar usuário para editar role"));
+    // 3. Buscar o cargo atual do usuário alvo
+    db.query("SELECT role FROM users WHERE id = ?", [id], (err: QueryError | null, result: any) => {
+        if (err) return next(createError(500, "Erro ao consultar usuário"));
+        if (result.length === 0) return next(createError(404, "Usuário não encontrado"));
+
+        const targetRole = result[0].role;
+
+        // 4. Admin NÃO pode:
+        // - alterar outro admin
+        // - alterar master
+        // - promover alguém a master
+        if (requesterRole === "admin") {
+            if (targetRole === "admin" || targetRole === "master") {
+                return next(createError(403, "Admins não podem alterar outros admins ou masters."));
+            }
+            if (role === "master") {
+                return next(createError(403, "Admins não podem promover usuários a master."));
+            }
         }
 
-        if (result.length === 0) {
-            return next(createError(404, "Usuário não encontrado"));
-        }
-
-        const userToEditRole = result[0].role;
-
-        // Verificar se o usuário autenticado pode editar o role do outro usuário
-        if (roleHierarchy[decoded.role] < roleHierarchy[userToEditRole]) {
-            return next(createError(403, "Você não tem permissão para editar este usuário."));
-        }
-
-        // Atualizar o `role` do usuário
+        // 5. Atualiza o cargo
         const updateQuery = `
             UPDATE users SET 
             role = ?, 
@@ -288,27 +266,61 @@ router.put("/usuario/role/:id", async (req: Request, res: Response, next: NextFu
             WHERE id = ?
         `;
 
-        try {
-            db.query(updateQuery, [role, decoded.id, id], (err: QueryError | null, result: any) => {
-                if (err) {
-                    console.error("❌ Erro ao atualizar role do usuário:", err?.message || err);
-                    return next(createError(500, "Erro ao atualizar role do usuário"));
-                }
+        db.query(updateQuery, [role, requesterId, id], (err: QueryError | null, result: any) => {
+            if (err) return next(createError(500, "Erro ao atualizar role do usuário"));
+            if (result.affectedRows === 0) return next(createError(404, "Usuário não encontrado"));
 
-                // Verifica se o usuário foi encontrado e o role atualizado
-                if (result.affectedRows === 0) {
-                    return next(createError(404, "Usuário não encontrado"));
-                }
+            console.log(`Role do usuário ${id} atualizado para '${role}' por ${requesterRole} (${requesterId})`);
+            res.status(200).json({ message: "Role do usuário atualizado com sucesso", userId: id });
+        });
+    });
+});
 
-                console.log("Role do usuário atualizado com ID:", id);
+//apagar conta
+router.delete("/apagarusuario/:id", checkAuth, checkRole(["master", "admin", "donoevento", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const { id } = req.params;
+    const requesterRole = (req as any).user.role;
+    const requesterId = (req as any).user.id;
 
-                res.status(200).json({ message: "Role do usuário atualizado com sucesso", userId: id });
-            });
+    const roleHierarchy: { [key: string]: number } = {
+        "master": 4,
+        "admin": 3,
+        "donoevento": 2,
+        "user": 1
+    };
 
-        } catch (error: any) {
-            console.error("Erro inesperado:", error.message);
-            return next(createError(500, "Erro inesperado ao atualizar role do usuário"));
+    // Busca o role do usuário que será deletado
+    db.query("SELECT role FROM users WHERE id = ?", [id], (err: QueryError | null, result: any[]) => {
+        if (err) return next(createError(500, "Erro ao buscar usuário"));
+        if (result.length === 0) return next(createError(404, "Usuário não encontrado"));
+
+        const targetRole = result[0].role;
+
+        // Verificações de permissão
+        if (requesterRole === "user" && requesterId != id) {
+            return next(createError(403, "Você só pode deletar a própria conta."));
         }
+
+        if (requesterRole === "donoevento" && requesterId != id) {
+            return next(createError(403, "Você só pode deletar a própria conta."));
+        }
+
+        if (requesterRole === "admin" && ["admin", "master"].includes(targetRole)) {
+            return next(createError(403, "Admin não pode deletar outro admin ou master."));
+        }
+
+        // Master pode deletar qualquer um
+        // Executar a exclusão
+        db.query("DELETE FROM users WHERE id = ?", [id], (err: QueryError | null, result: any) => {
+            if (err) return next(createError(500, "Erro ao deletar usuário"));
+
+            if (result.affectedRows === 0) {
+                return next(createError(404, "Usuário não encontrado ou já deletado"));
+            }
+
+            console.log(`Usuário com ID ${id} deletado por ${requesterRole} (${requesterId})`);
+            res.status(200).json({ message: "Usuário deletado com sucesso", userId: id });
+        });
     });
 });
 
@@ -726,33 +738,12 @@ router.get("/evento/:id", (req: Request, res: Response, next: Function) => {
 
 
 //novo evento
-router.post("/novoevento", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const authHeader = req.headers["authorization"];
-    const cookieToken = req.cookies?.token;
-
-    let token: string | undefined;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-        token = authHeader.split(" ")[1];
-    } else if (cookieToken) {
-        token = cookieToken;
-    }
-
-    if (!token) {
-        return next(createError(401, "Você precisa estar logado"));
-    }
-
-    let decoded: any;
-    try {
-        decoded = jwt.verify(token, JWT_SECRET);
-    } catch (err) {
-        return next(createError(403, "Você precisa estar logado"));
-    }
-
-    if (!["master", "admin", "donoevento"].includes(decoded.role)) {
-        return next(createError(403, "Permissão insuficiente para criar eventos."));
-    }
-
-    const {
+router.post(
+    "/novoevento",
+    checkAuth,
+    checkRole(["master", "admin", "donoevento"]),
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      const {
         title,
         description,
         highlight_image,
@@ -783,299 +774,227 @@ router.post("/novoevento", async (req: Request, res: Response, next: NextFunctio
         results,
         variations,
         tags
-    } = req.body;
-
-    console.log("Dados recebidos:", req.body);
-
-    if (!title || !eventstart_datetime || !eventend_datetime || !variations || variations.length === 0) {
+      } = req.body;
+  
+      console.log("Dados recebidos:", req.body);
+  
+      if (!title || !eventstart_datetime || !eventend_datetime || !variations || variations.length === 0) {
         return next(createError(400, "Preencha os campos obrigatórios: título, datas e ao menos uma variacao do evento."));
-    }
-
-    const eventQuery = `
-    INSERT INTO events (
-        title, description, highlight_image,
-        eventstart_datetime, eventend_datetime, 
-        opening_datetime, closing_datetime,
-        location_name,
-        address, address_number, address_neighborhood,
-        city, state, country,
-        organizer_name, organizer_site, organizer_phone,
-        general_info, official_photos, rules,
-        general_notice, important_notice,
-        hide_price, status, visibility,
-        sponsors, ads, results,
-        owner_event, updated_by,
-        created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
-`;
-
-const userId = decoded.id;
-
-const eventValues = [
-    title,
-    description || "",
-    highlight_image || null,
-    eventstart_datetime,
-    eventend_datetime,
-    opening_datetime || null,
-    closing_datetime || null,
-    location_name || "",
-    address || "",
-    address_number || "",
-    address_neighborhood || "",
-    city || "",
-    state || "",
-    country || "",
-    organizer_name || "",
-    organizer_site || "",
-    organizer_phone || "",
-    general_info || "",
-    JSON.stringify(official_photos || []),
-    rules || "",
-    general_notice || "",
-    important_notice || "",
-    hide_price ? 1 : 0,
-    status || "rascunho",
-    visibility || "publico",
-    JSON.stringify(sponsors || []),
-    JSON.stringify(ads || {}),
-    JSON.stringify(results || {}),
-    userId,        // owner_event
-    userId         // updated_by
-];
-
-
-    try {
+      }
+  
+      const userId = (req as any).user.id;
+  
+      const eventQuery = `
+        INSERT INTO events (
+          title, description, highlight_image,
+          eventstart_datetime, eventend_datetime, 
+          opening_datetime, closing_datetime,
+          location_name,
+          address, address_number, address_neighborhood,
+          city, state, country,
+          organizer_name, organizer_site, organizer_phone,
+          general_info, official_photos, rules,
+          general_notice, important_notice,
+          hide_price, status, visibility,
+          sponsors, ads, results,
+          owner_event, updated_by,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+      `;
+  
+      const eventValues = [
+        title,
+        description || "",
+        highlight_image || null,
+        eventstart_datetime,
+        eventend_datetime,
+        opening_datetime || null,
+        closing_datetime || null,
+        location_name || "",
+        address || "",
+        address_number || "",
+        address_neighborhood || "",
+        city || "",
+        state || "",
+        country || "",
+        organizer_name || "",
+        organizer_site || "",
+        organizer_phone || "",
+        general_info || "",
+        JSON.stringify(official_photos || []),
+        rules || "",
+        general_notice || "",
+        important_notice || "",
+        hide_price ? 1 : 0,
+        status || "rascunho",
+        visibility || "publico",
+        JSON.stringify(sponsors || []),
+        JSON.stringify(ads || {}),
+        JSON.stringify(results || {}),
+        userId,        // owner_event
+        userId         // updated_by
+      ];
+  
+      try {
         db.query(eventQuery, eventValues, (err: QueryError | null, result: any) => {
-            if (err) {
-                console.error("Erro ao inserir evento:", err.message);
-                console.error("Query:", eventQuery);
-                console.error("Valores:", eventValues);
-                return next(createError(500, "Erro ao inserir evento: " + err.message));
-            }
-
-            const eventId = result.insertId;
-            console.log("Evento inserido com ID:", eventId);
-
-            // Inserir variações (modalidades)
-            if (variations.length > 0) {
-                variations.forEach((variation: any, index: number) => {
-                    const { title, price, route_description, official_photo } = variation;
-
-                    const modQuery = `
-                        INSERT INTO variations (event_id, title, price, route_description, official_photo)
-                        VALUES (?, ?, ?, ?, ?)
-                    `;
-                    const modValues = [eventId, title, price, route_description, official_photo];
-
-                    db.query(modQuery, modValues, (err) => {
-                        if (err) {
-                            console.error(`Variations ${index + 1} (${title}) falhou:`, err.message);
-                        } else {
-                            console.log(`Variations ${index + 1} inserida: ${title}`);
-                        }
+          if (err) {
+            console.error("Erro ao inserir evento:", err.message);
+            return next(createError(500, "Erro ao inserir evento: " + err.message));
+          }
+  
+          const eventId = result.insertId;
+          console.log("Evento inserido com ID:", eventId);
+  
+          // Inserção de variações
+          if (variations.length > 0) {
+            variations.forEach((variation: any, index: number) => {
+              const { title, price, route_description, official_photo } = variation;
+              const modQuery = `
+                INSERT INTO variations (event_id, title, price, route_description, official_photo)
+                VALUES (?, ?, ?, ?, ?)
+              `;
+              const modValues = [eventId, title, price, route_description, official_photo];
+  
+              db.query(modQuery, modValues, (err) => {
+                if (err) {
+                  console.error(`Variations ${index + 1} (${title}) falhou:`, err.message);
+                } else {
+                  console.log(`Variations ${index + 1} inserida: ${title}`);
+                }
+              });
+            });
+          }
+  
+          // Inserção de tags
+          if (tags && tags.length > 0) {
+            tags.forEach((tag: string) => {
+              db.query(`INSERT IGNORE INTO tags (name) VALUES (?)`, [tag], (err, tagResult: any) => {
+                if (err) {
+                  console.error(`Erro ao criar tag "${tag}":`, err.message);
+                } else {
+                  const tagId = tagResult.insertId;
+                  if (tagId) {
+                    db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [eventId, tagId]);
+                  } else {
+                    db.query(`SELECT id FROM tags WHERE name = ?`, [tag], (err, rows: any[]) => {
+                      if (!err && rows.length > 0) {
+                        const existingTagId = rows[0].id;
+                        db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [eventId, existingTagId]);
+                      }
                     });
-                });
-            }
-
-            // Inserir tags
-            if (tags && tags.length > 0) {
-                tags.forEach((tag: string) => {
-                    db.query(`INSERT IGNORE INTO tags (name) VALUES (?)`, [tag], (err, tagResult: any) => {
-                        if (err) {
-                            console.error(`Erro ao criar tag "${tag}":`, err.message);
-                        } else {
-                            const tagId = tagResult.insertId;
-                            if (tagId) {
-                                db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [eventId, tagId]);
-                            } else {
-                                db.query(`SELECT id FROM tags WHERE name = ?`, [tag], (err, rows: any[]) => {
-                                    if (!err && rows.length > 0) {
-                                        const existingTagId = rows[0].id;
-                                        db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [eventId, existingTagId]);
-                                    }
-                                });
-                            }
-                        }
-                    });
-                });
-            }
-
-            res.status(201).json({ message: "Evento cadastrado com sucesso", eventId, userId });
+                  }
+                }
+              });
+            });
+          }
+  
+          res.status(201).json({ message: "Evento cadastrado com sucesso", eventId, userId });
         });
-
-    } catch (error: any) {
+  
+      } catch (error: any) {
         console.error("Erro inesperado:", error.message);
-        console.log('Query:', eventQuery);
-console.log('Values:', eventValues);
-
         return next(createError(500, "Erro inesperado ao cadastrar evento"));
+      }
     }
-});
+  );  
 
 
 
 
 //editar evento
-router.put("/evento/:id", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const authHeader = req.headers["authorization"];
-    const cookieToken = req.cookies?.token;
-
-    let token: string | undefined;
-
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-        token = authHeader.split(" ")[1];
-    } else if (cookieToken) {
-        token = cookieToken;
-    }
-
-    if (!token) {
-        return next(createError(401, "Você precisa estar logado"));
-    }
-
-    let decoded: any;
-    try {
-        decoded = jwt.verify(token, JWT_SECRET);
-    } catch (err) {
-        return next(createError(403, "Você precisa estar logado"));
-    }
-
-    // Verifica se o usuário tem permissão para editar
+router.put("/evento/:id", checkAuth, checkRole(["donoevento", "admin", "master"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const { id } = req.params;
+    const requester = (req as any).user;
+    const requesterRole = requester.role;
+    const requesterId = requester.id;
 
-    // Verifica se o usuário tem o papel correto para editar o evento
-    if (!["master", "admin", "donoevento"].includes(decoded.role)) {
-        return next(createError(403, "Permissão insuficiente para editar eventos."));
+    const roleHierarchy: { [key: string]: number } = {
+        "master": 3,
+        "admin": 2,
+        "donoevento": 1,
+        "user": 0
+    };
+
+    if (roleHierarchy[requesterRole] < 1) {
+        return next(createError(403, "Você não tem permissão para editar eventos."));
     }
 
-    // Se o usuário for donoevento, verifica se ele é o dono do evento
-    if (decoded.role === "donoevento") {
+    // Se for donoevento, verifica se é o dono do evento
+    if (requesterRole === "donoevento") {
         try {
             const ownerId = await getEventOwnerId(id);
-            if (ownerId !== decoded.id) {
-                return next(createError(403, "Você não tem permissão para editar este evento."));
+            if (ownerId != requesterId) {
+                return next(createError(403, "Você só pode editar seus próprios eventos."));
             }
-            editarEvento();
         } catch (err) {
-            return next(createError(500, "Erro ao verificar o proprietário do evento"));
+            return next(createError(500, "Erro ao verificar o proprietário do evento."));
         }
-    } else {
-        editarEvento();
     }
+
+    // Prossegue com a edição
+    editarEvento();
 
     async function getEventOwnerId(eventId: string): Promise<string> {
         return new Promise((resolve, reject) => {
-            const query = "SELECT owner_event FROM events WHERE id = ?";
-            db.query(query, [eventId], (err, results: any[]) => {
-                if (err) {
-                    return reject(err);
-                }
-                if (results.length === 0) {
-                    return reject(new Error("Evento não encontrado"));
-                }
+            db.query("SELECT owner_event FROM events WHERE id = ?", [eventId], (err, results: any[]) => {
+                if (err) return reject(err);
+                if (results.length === 0) return reject(new Error("Evento não encontrado"));
                 resolve(results[0].owner_event);
             });
         });
     }
 
     function editarEvento() {
-        // Função para converter a data no formato correto para o MySQL
         const convertToDatabaseFormat = (date: string): string => {
             const dateObj = new Date(date);
-            if (isNaN(dateObj.getTime())) {
-                throw new Error("Data inválida");
-            }
+            if (isNaN(dateObj.getTime())) throw new Error("Data inválida");
             return dateObj.toISOString().slice(0, 19).replace('T', ' ');
         };
 
         const {
-            title,
-            description,
-            highlight_image,
-            eventstart_datetime,
-            eventend_datetime,
-            opening_datetime,
-            closing_datetime,
-            location_name,
-            address,
-            address_number,
-            address_neighborhood,
-            city,
-            state,
-            country,
-            organizer_name,
-            organizer_site,
-            organizer_phone,
-            general_info,
-            official_photos,
-            rules,
-            general_notice,
-            important_notice,
-            hide_price,
-            status,
-            visibility,
-            sponsors,
-            ads,
-            results,
-            variations,
-            tags
+            title, description, highlight_image,
+            eventstart_datetime, eventend_datetime,
+            opening_datetime, closing_datetime,
+            location_name, address, address_number, address_neighborhood,
+            city, state, country,
+            organizer_name, organizer_site, organizer_phone,
+            general_info, official_photos, rules,
+            general_notice, important_notice,
+            hide_price, status, visibility,
+            sponsors, ads, results,
+            variations, tags
         } = req.body;
 
-        console.log("Dados recebidos:", req.body);
-
-        // Campos proibidos de edição
         const restrictedFields = ["owner_event", "create_at", "update_at"];
-
         const updateFields: any = {
-            title,
-            description,
-            highlight_image,
+            title, description, highlight_image,
             eventstart_datetime: eventstart_datetime ? convertToDatabaseFormat(eventstart_datetime) : undefined,
             eventend_datetime: eventend_datetime ? convertToDatabaseFormat(eventend_datetime) : undefined,
             opening_datetime: opening_datetime ? convertToDatabaseFormat(opening_datetime) : undefined,
             closing_datetime: closing_datetime ? convertToDatabaseFormat(closing_datetime) : undefined,
-            location_name,
-            address,
-            address_number,
-            address_neighborhood,
-            city,
-            state,
-            country,
-            organizer_name,
-            organizer_site,
-            organizer_phone,
-            general_info,
-            official_photos: JSON.stringify(official_photos || []),
-            rules,
-            general_notice,
-            important_notice,
+            location_name, address, address_number, address_neighborhood,
+            city, state, country,
+            organizer_name, organizer_site, organizer_phone,
+            general_info, official_photos: JSON.stringify(official_photos || []),
+            rules, general_notice, important_notice,
             hide_price: hide_price ? 1 : 0,
-            status,
-            visibility,
+            status, visibility,
             sponsors: JSON.stringify(sponsors || []),
             ads: JSON.stringify(ads || {}),
             results: JSON.stringify(results || {}),
-            updated_by: decoded.id, // Atualiza o campo updated_by automaticamente com o ID do usuário
+            updated_by: requesterId
         };
 
-        // Remove campos que não devem ser atualizados diretamente
-        for (const key of restrictedFields) {
-            delete updateFields[key];
-        }
+        for (const key of restrictedFields) delete updateFields[key];
 
-        // Verificar se há pelo menos um campo válido para atualizar
-        const validFields = Object.entries(updateFields)
-            .filter(([key, value]) => value !== undefined && value !== null);
-
+        const validFields = Object.entries(updateFields).filter(([_, value]) => value !== undefined && value !== null);
         if (validFields.length === 0) {
             return next(createError(400, "Nenhum campo válido fornecido para atualização."));
         }
 
-        // Formar query dinâmica para atualização
         const setValues = validFields.map(([key]) => `${key} = ?`);
-        
-        const eventValues = validFields.map(([key, value]) => value);
-        eventValues.push(id); // Adiciona o ID para a cláusula WHERE
+        const eventValues = validFields.map(([_, value]) => value);
+        eventValues.push(id);
 
         const updateQuery = `
             UPDATE events SET 
@@ -1083,71 +1002,56 @@ router.put("/evento/:id", async (req: Request, res: Response, next: NextFunction
             WHERE id = ?
         `;
 
-        try {
-            db.query(updateQuery, eventValues, (err, result: any) => {
-                if (err) {
-                    console.error("Erro ao atualizar evento:", err?.message || err);
-                    return next(createError(500, "Erro ao atualizar evento"));
-                }
+        db.query(updateQuery, eventValues, (err, result: any) => {
+            if (err) {
+                console.error("Erro ao atualizar evento:", err?.message || err);
+                return next(createError(500, "Erro ao atualizar evento"));
+            }
 
-                if (result.affectedRows === 0) {
-                    return next(createError(404, "Evento não encontrado"));
-                }
+            if (result.affectedRows === 0) {
+                return next(createError(404, "Evento não encontrado"));
+            }
 
-                console.log("Evento atualizado com ID:", id);
+            console.log("Evento atualizado com ID:", id);
 
-                // Atualizar Variations
-                if (variations && variations.length > 0) {
-                    variations.forEach((variation: any, index: number) => {
-                        const { title, price, route_description, official_photo } = variations;
-
-                        const modQuery = `
-                            INSERT INTO variations (event_id, title, price, route_description, official_photo)
-                            VALUES (?, ?, ?, ?, ?)
-                            ON DUPLICATE KEY UPDATE title = ?, price = ?, route_description = ?, official_photo = ?
-                        `;
-                        const modValues = [id, title, price, route_description, official_photo, title, price, route_description, official_photo];
-
-                        db.query(modQuery, modValues, (err) => {
-                            if (err) {
-                                console.error(`Variations ${index + 1} (${title}) falhou:`, err.message);
-                            } else {
-                                console.log(`Variations ${index + 1} atualizada: ${title}`);
-                            }
-                        });
+            // Atualizar Variations
+            if (variations && variations.length > 0) {
+                variations.forEach((variation: any, index: number) => {
+                    const { title, price, route_description, official_photo } = variation;
+                    const modQuery = `
+                        INSERT INTO variations (event_id, title, price, route_description, official_photo)
+                        VALUES (?, ?, ?, ?, ?)
+                        ON DUPLICATE KEY UPDATE title = ?, price = ?, route_description = ?, official_photo = ?
+                    `;
+                    const modValues = [id, title, price, route_description, official_photo, title, price, route_description, official_photo];
+                    db.query(modQuery, modValues, (err) => {
+                        if (err) console.error(`Variação ${index + 1} (${title}) falhou:`, err.message);
                     });
-                }
+                });
+            }
 
-                // Atualizar tags
-                if (tags && tags.length > 0) {
-                    tags.forEach((tag: string) => {
-                        db.query(`INSERT IGNORE INTO tags (name) VALUES (?)`, [tag], (err, tagResult: any) => {
-                            if (err) {
-                                console.error(`Erro ao criar tag "${tag}":`, err.message);
-                            } else {
-                                const tagId = tagResult.insertId;
-                                if (tagId) {
-                                    db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [id, tagId]);
-                                } else {
-                                    db.query(`SELECT id FROM tags WHERE name = ?`, [tag], (err, rows: any[]) => {
-                                        if (!err && rows.length > 0) {
-                                            const existingTagId = rows[0].id;
-                                            db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [id, existingTagId]);
-                                        }
-                                    });
+            // Atualizar tags
+            if (tags && tags.length > 0) {
+                tags.forEach((tag: string) => {
+                    db.query(`INSERT IGNORE INTO tags (name) VALUES (?)`, [tag], (err, tagResult: any) => {
+                        if (err) return console.error(`Erro ao criar tag "${tag}":`, err.message);
+                        const tagId = tagResult.insertId;
+                        if (tagId) {
+                            db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [id, tagId]);
+                        } else {
+                            db.query(`SELECT id FROM tags WHERE name = ?`, [tag], (err, rows: any[]) => {
+                                if (!err && rows.length > 0) {
+                                    const existingTagId = rows[0].id;
+                                    db.query(`INSERT INTO event_tags (event_id, tag_id) VALUES (?, ?)`, [id, existingTagId]);
                                 }
-                            }
-                        });
+                            });
+                        }
                     });
-                }
+                });
+            }
 
-                res.status(200).json({ message: "Evento e usuário atualizados com sucesso", eventId: id, userId: decoded.id });
-
-            });
-        } catch (error: any) {
-            console.error("Erro inesperado:", error.message);
-            return next(createError(500, "Erro inesperado ao atualizar evento"));
-        }
+            res.status(200).json({ message: "Evento atualizado com sucesso", eventId: id, userId: requesterId });
+        });
     }
 });
 
@@ -1156,58 +1060,45 @@ router.put("/evento/:id", async (req: Request, res: Response, next: NextFunction
 
 
 //deletar evento
-router.delete("/delevento/:id", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.delete("/delevento/:id", checkAuth, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const eventId = req.params.id;
+    const requester = (req as any).user;
+    const requesterRole = requester.role;
+    const requesterId = requester.id;
 
     if (!eventId || isNaN(Number(eventId))) {
         return next(createError(400, "ID do evento inválido."));
     }
 
-    const authHeader = req.headers["authorization"];
-    const cookieToken = req.cookies?.token;
-    let token: string | undefined;
+    const roleHierarchy: { [key: string]: number } = {
+        "master": 3,
+        "admin": 2,
+        "donoevento": 1,
+        "user": 0
+    };
 
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-        token = authHeader.split(" ")[1];
-    } else if (cookieToken) {
-        token = cookieToken;
-    }
-
-    if (!token) {
-        return next(createError(401, "Você precisa estar logado"));
-    }
-
-    let decoded: any;
-    try {
-        decoded = jwt.verify(token, JWT_SECRET);
-    } catch (err) {
-        return next(createError(403, "Você precisa estar logado"));
-    }
-
-    if (!["master", "admin", "donoevento"].includes(decoded.role)) {
-        return next(createError(403, "Permissão insuficiente para deletar evento."));
+    if (roleHierarchy[requesterRole] < 1) {
+        return next(createError(403, "Você não tem permissão para deletar eventos."));
     }
 
     try {
-        // 🔍 Verifica se o evento existe e obtém o owner
         const ownerId = await new Promise<string | null>((resolve, reject) => {
             db.query("SELECT owner_event FROM events WHERE id = ?", [eventId], (err, results: any[]) => {
                 if (err) return reject(err);
-                if (results.length === 0) return resolve(null); // evento não existe
+                if (results.length === 0) return resolve(null);
                 resolve(results[0].owner_event);
             });
         });
-        
 
         if (!ownerId) {
             return next(createError(404, "Evento não encontrado."));
         }
 
-        if (decoded.role === "donoevento" && ownerId !== decoded.id) {
-            return next(createError(403, "Você não tem permissão para deletar este evento."));
+        if (requesterRole === "donoevento" && ownerId !== requesterId) {
+            return next(createError(403, "Você só pode deletar eventos que você criou."));
         }
 
-        // Apaga os relacionamentos com tags
+        // Deletar relacionamentos com tags
         await new Promise<void>((resolve, reject) => {
             db.query("DELETE FROM event_tags WHERE event_id = ?", [eventId], (err) => {
                 if (err) return reject(err);
@@ -1215,7 +1106,7 @@ router.delete("/delevento/:id", async (req: Request, res: Response, next: NextFu
             });
         });
 
-        // Apaga Variations
+        // Deletar variações
         await new Promise<void>((resolve, reject) => {
             db.query("DELETE FROM variations WHERE event_id = ?", [eventId], (err) => {
                 if (err) return reject(err);
@@ -1223,7 +1114,7 @@ router.delete("/delevento/:id", async (req: Request, res: Response, next: NextFu
             });
         });
 
-        // Apaga o evento principal
+        // Deletar evento principal
         await new Promise<void>((resolve, reject) => {
             db.query("DELETE FROM events WHERE id = ?", [eventId], (err) => {
                 if (err) return reject(err);
@@ -1231,7 +1122,7 @@ router.delete("/delevento/:id", async (req: Request, res: Response, next: NextFu
             });
         });
 
-        // Limpa tags órfãs
+        // Limpar tags órfãs
         await new Promise<void>((resolve, reject) => {
             db.query(`
                 DELETE FROM tags
@@ -1244,15 +1135,16 @@ router.delete("/delevento/:id", async (req: Request, res: Response, next: NextFu
 
         res.status(200).json({
             message: "Evento e dados relacionados deletados com sucesso.",
-            eventId: eventId,
-            deletedBy: decoded.id
+            eventId,
+            deletedBy: requesterId
         });
 
     } catch (error: any) {
-        console.error("❌ Erro ao deletar evento:", error.message);
+        console.error("Erro ao deletar evento:", error.message);
         return next(createError(500, "Erro inesperado ao deletar evento."));
     }
 });
+
 
 
 // Buscar simples
