@@ -183,5 +183,5 @@ server.get("/eventos", (req, res) => {
 });
 // Inicializa o servidor
 server.listen(3000, () => {
-    console.log("Servidor rodando em http://localhost:3000");
+    console.log("Servidor rodando em http://127.0.0.1:3000");
 });

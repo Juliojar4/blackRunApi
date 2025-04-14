@@ -1,0 +1,430 @@
+type: collection.insomnia.rest/5.0
+name: Black Run
+meta:
+  id: wrk_3bf7dee223b64b77a6dd0dbdb082d90e
+  created: 1744035209311
+  modified: 1744053176705
+collection:
+  - url: http://localhost:3000/api/eventos
+    name: Eventos Disponiveis
+    meta:
+      id: req_7d8cffbe81b04e70a93688223a0efc79
+      created: 1591123366881
+      modified: 1744296148436
+      isPrivate: false
+      sortKey: -1591366399688.9043
+    method: GET
+    body:
+      mimeType: application/json
+      text: |-
+        {
+        	 "email": "mercado@gmail.com",
+        	 "name": "Mercado do Ze",
+           "whatsapp": "67 99992-2323",
+           "latitude": -22.2333477,
+           "longitude": -54.8125523,
+           "city": "Dourados" ,
+           "uf": "MS",
+        	 "items": [
+        		6,3
+        	]
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/logout
+    name: Fazer Logout
+    meta:
+      id: req_927c0cb735064dfdb1852c18aa791c07
+      created: 1744053891861
+      modified: 1744296081172
+      isPrivate: false
+      sortKey: -1591366399694.8125
+    method: GET
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/search?search=corrida
+    name: Barra de Busca
+    meta:
+      id: req_8c1a533523b44d369b56fc0bedb4fa96
+      created: 1744054068512
+      modified: 1744372441825
+      isPrivate: false
+      sortKey: -1591366399688.5625
+    method: GET
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/login
+    name: Login
+    meta:
+      id: req_fe5b721d6b3c440f9abb50205e765029
+      created: 1744056135686
+      modified: 1744295245909
+      isPrivate: false
+      sortKey: -1591366399699.5
+    method: POST
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "email": "lluispaulop@gmail.com",
+          "password": "L12345678p"
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/novousuario
+    name: Criar Conta
+    meta:
+      id: req_4b52e1609da64da684f9963bb92e6756
+      created: 1744057190306
+      modified: 1744374788134
+      isPrivate: false
+      sortKey: -1591366399712
+    method: POST
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "name": "Luis",
+          "email": "13lluispaulop@gmail.com",
+          "password": "L12345678p",
+          "endereco": "Rua Teste",
+          "numerocasa": 123,
+          "bairro": "Centro",
+          "cep": 12345678,
+          "cidade": "Itapetininga",
+          "estado": "SP",
+          "pais": "Brasil",
+          "telefone": 11912345678,
+          "contatoemergencia": 11987654321,
+          "nomecontatodeemergencia": "Maria da Silva",
+          "datanascimento": "09-10-2000",
+          "sexo": "Masculino",
+          "aceitarecebermkt": true,
+        	"role": "admin"
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api
+    name: Home
+    meta:
+      id: req_14a1ee615f6b4b4fb76493cceda6736b
+      created: 1744057835697
+      modified: 1744058241156
+      isPrivate: false
+      sortKey: -1591366399787
+    method: GET
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/novoevento
+    name: Cadastrar Evento Completo
+    meta:
+      id: req_e4991b93e1954a9d9c36ebb8b77d4290
+      created: 1744224915184
+      modified: 1744374822086
+      isPrivate: false
+      sortKey: -1591366399689.3438
+    method: POST
+    body:
+      mimeType: application/json
+      text: >
+        {
+          "title": "Desafio das Trilhas",
+          "description": "Corrida em trilha com diversos níveis.",
+          "highlight_image": "https://site.com/img.jpg",
+          "start_date": "10-03-2025",
+          "end_date": "10-11-2025",
+          "start_time": "07:00",
+          "end_time": "12:00",
+          "opening_datetime": "2025-08-01T08:00:00",
+          "closing_datetime": "2025-08-09T18:00:00",
+          "location_name": "Parque Natural",
+          "full_address": "Estrada das Trilhas, KM 12 - Serra Verde",
+          "organizer_name": "Trail Eventos",
+          "organizer_site": "https://traileventos.com",
+          "organizer_phone": "(31) 99999-8888",
+          "general_info": "Use tênis apropriado.",
+          "official_photos": "https://site.com/foto1.jpg,https://site.com/foto2.jpg",
+          "rules": "É obrigatório o uso de número de peito.",
+          "general_notice": "Evite deixar lixo na trilha.",
+          "important_notice": "Chegar 1h antes do início.",
+          "hide_price": false,
+          "status": "publicado",
+          "visibility": "publico",
+          "sponsors": [
+            {
+              "title": "Montanha Co.",
+              "link": "https://montanha.com",
+              "image": "https://montanha.com/logo.png"
+            }
+          ],
+          "ads": {
+            "image1": "https://site.com/ads/ad1.jpg",
+            "image2": "https://site.com/ads/ad2.jpg"
+          },
+          "results": {
+            "title": "Resultados Gerais",
+            "pdf": "https://site.com/resultados.pdf"
+          },
+          "modalities": [
+            {
+              "title": "Trilha Curta - 5KM",
+              "price": 70,
+              "route_description": "Trilha leve, terreno plano.",
+              "official_photo": "https://site.com/percurso/5km.jpg"
+            },
+            {
+              "title": "Trilha Longa - 10KM",
+              "price": 100,
+              "route_description": "Subidas, terreno irregular.",
+              "official_photo": "https://site.com/percurso/10km.jpg"
+            }
+          ],
+          "tags": ["corrida", "trilha", "aventura"]
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/delevento/2
+    name: Deletar Evento Completo
+    meta:
+      id: req_5ef0a636c45f4782a7431e553919c9b4
+      created: 1744226098093
+      modified: 1744372386542
+      isPrivate: false
+      sortKey: -1591366399688.9531
+    method: DELETE
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/evento/5
+    name: Editar Evento Completo
+    meta:
+      id: req_fa74c75e897846049f90400c7365fae5
+      created: 1744296118220
+      modified: 1744372363273
+      isPrivate: false
+      sortKey: -1591366399689.1484
+    method: PUT
+    body:
+      mimeType: application/json
+      text: >
+        {
+        	"title": "Teste Edicao",
+          "highlight_image": "https://1234/img.jpg",
+          "start_date": "10-03-2025",
+          "end_date": "10-11-2025",
+          "start_time": "07:00",
+          "end_time": "12:00",
+          "opening_datetime": "2025-08-01T08:00:00",
+          "closing_datetime": "2025-08-09T18:00:00",
+          "location_name": "Teste",
+          "full_address": "Estrada das Trilhas, KM 12 - Serra Verde",
+          "organizer_name": "Trail Eventos",
+          "organizer_site": "https://traileventos.com",
+          "organizer_phone": "(31) 99999-8888",
+          "general_info": "Use tênis apropriado.",
+          "official_photos": "https://site.com/foto1.jpg,https://site.com/foto2.jpg",
+          "rules": "É obrigatório o uso de número de peito.",
+          "general_notice": "Evite deixar lixo na trilha.",
+          "important_notice": "Chegar 1h antes do início.",
+          "hide_price": false,
+          "status": "publicado",
+          "visibility": "publico",
+          "sponsors": [
+            {
+              "title": "Montanha Co.",
+              "link": "https://montanha.com",
+              "image": "https://montanha.com/logo.png"
+            }
+          ],
+          "ads": {
+            "image1": "https://site.com/ads/ad1.jpg",
+            "image2": "https://site.com/ads/ad2.jpg"
+          },
+          "results": {
+            "title": "Resultados Gerais",
+            "pdf": "https://site.com/resultados.pdf"
+          },
+          "modalities": [
+            {
+              "title": "Trilha Curta - 5KM",
+              "price": 70,
+              "route_description": "Trilha leve, terreno plano.",
+              "official_photo": "https://site.com/percurso/5km.jpg"
+            },
+            {
+              "title": "Trilha Longa - 10KM",
+              "price": 100,
+              "route_description": "Subidas, terreno irregular.",
+              "official_photo": "https://site.com/percurso/10km.jpg"
+            }
+          ],
+          "tags": ["corrida", "trilha", "aventura"]
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/evento/5
+    name: Evento
+    meta:
+      id: req_9634b19c07cb486aac4940e278a6fd88
+      created: 1744296142297
+      modified: 1744372410526
+      isPrivate: false
+      sortKey: -1591366399688.8555
+    method: GET
+    body:
+      mimeType: application/json
+      text: |-
+        {
+        	 "email": "mercado@gmail.com",
+        	 "name": "Mercado do Ze",
+           "whatsapp": "67 99992-2323",
+           "latitude": -22.2333477,
+           "longitude": -54.8125523,
+           "city": "Dourados" ,
+           "uf": "MS",
+        	 "items": [
+        		6,3
+        	]
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+cookieJar:
+  name: Default Jar
+  meta:
+    id: jar_2d4465a6b1674f5b8d78b80f311eb135
+    created: 1591105644259
+    modified: 1744372266838
+  cookies:
+    - key: connect.sid
+      value: s%3AIx9u9E4X1u3a9CJXrFEG2sRqOr9kVeQN.ywYD35hJf5wNuq6nSL5fWH7p7XqC44GEGUQdCil7BgU
+      domain: localhost
+      path: /
+      httpOnly: true
+      hostOnly: true
+      creation: 2025-04-07T20:03:12.171Z
+      lastAccessed: 2025-04-11T11:51:06.838Z
+      id: 5255275a-980e-4a01-a0d5-3005393cfd33
+    - key: token
+      value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwibmFtZSI6Ikx1aXMiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3NDQzNzIyNjYsImV4cCI6MTc0NDQ1ODY2Nn0.MXgpHXIOM7eKqe6Lw6KZ6lL2r1nsCz7cb-kZSVQ1yrI
+      maxAge: 86400
+      domain: localhost
+      path: /
+      httpOnly: true
+      hostOnly: true
+      creation: 2025-04-09T16:50:41.962Z
+      lastAccessed: 2025-04-11T11:51:06.836Z
+      id: df2d67fa-e8e9-4998-bbf0-39dd256b4613
+environments:
+  name: Base Environment
+  meta:
+    id: env_f4733ed558c04e35ab676d2a0a9c47de
+    created: 1591105644240
+    modified: 1591105644240
+    isPrivate: false

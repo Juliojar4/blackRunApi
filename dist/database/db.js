@@ -10,7 +10,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 // module.exports = db
 const mysql2_1 = __importDefault(require("mysql2"));
 const db = mysql2_1.default.createPool({
-    host: "localhost",
+    host: "127.0.0.1",
     user: "root",
     password: "",
     database: "blackrun"
