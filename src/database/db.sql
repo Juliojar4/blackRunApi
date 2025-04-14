@@ -2,15 +2,16 @@
 CREATE TABLE events (
     id INT AUTO_INCREMENT PRIMARY KEY,
 
-    -- Dados principais
     title VARCHAR(255) NOT NULL,
     status ENUM('publicado', 'rascunho') DEFAULT 'rascunho',
     description TEXT,
     highlight_image TEXT,
+    maximum_capacity INT DEFAULT NULL,
+
+    owner_event INT NOT NULL,
 
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    owner_event INT NOT NULL,
     updated_by INT DEFAULT NULL,
 
     eventstart_datetime DATETIME,
@@ -58,17 +59,24 @@ CREATE TABLE variations (
     title VARCHAR(255),
     price DECIMAL(10,2),
     route_description TEXT,
-    official_photo TEXT,            -- Link externo
+    tickets_available INT DEFAULT NULL,
+    official_photo TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    updated_by INT DEFAULT NULL,
     FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
 );
 
 
 CREATE TABLE tags (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(50)
+    name VARCHAR(50),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    updated_by INT DEFAULT NULL
 );
 
-CREATE TABLE event_tags (
+CREATE TABLE events_tags (
     event_id INT NOT NULL,
     tag_id INT NOT NULL,
     PRIMARY KEY (event_id, tag_id),
@@ -76,72 +84,7 @@ CREATE TABLE event_tags (
     FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
 );
 
---------------------------------------
-CREATE TABLE events (
-    id INT AUTO_INCREMENT PRIMARY KEY,
 
-    -- Dados principais
-    title VARCHAR(255) NOT NULL,
-    description TEXT,
-    highlight_image TEXT,
-    start_date DATE,
-    end_date DATE,
-    start_time TIME,
-    end_time TIME,
-    opening_datetime DATETIME,
-    closing_datetime DATETIME,
-
-    -- Local
-    location_name VARCHAR(255),
-    full_address TEXT,
-
-    -- Organizador
-    organizer_name VARCHAR(255),
-    organizer_site VARCHAR(255),
-    organizer_phone VARCHAR(20),
-
-    -- Info adicionais
-    general_info TEXT,
-    official_photos TEXT,           -- String separada por vírgula ou JSON
-    rules TEXT,
-    general_notice TEXT,
-    important_notice TEXT,
-
-    -- Flags
-    hide_price BOOLEAN DEFAULT FALSE,
-    status ENUM('publicado', 'rascunho') DEFAULT 'rascunho',
-    visibility ENUM('publico', 'privado') DEFAULT 'publico',
-
-    -- JSONs
-    sponsors JSON,                 -- Array de {title, link, image}
-    ads JSON,                      -- {image1, image2}
-    results JSON                   -- {title, pdf}
-);
-
-
-CREATE TABLE modalities (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    event_id INT NOT NULL,
-    title VARCHAR(255),
-    price DECIMAL(10,2),
-    route_description TEXT,
-    official_photo TEXT,            -- Link externo
-    FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
-);
-
-
-CREATE TABLE tags (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(50)
-);
-
-CREATE TABLE event_tags (
-    event_id INT NOT NULL,
-    tag_id INT NOT NULL,
-    PRIMARY KEY (event_id, tag_id),
-    FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
-    FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
-);
 
 {
   "title": "Desafio das Trilhas",
