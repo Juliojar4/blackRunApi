@@ -7,6 +7,8 @@ import { QueryError } from "mysql2";
 import dotenv from 'dotenv';
 import rateLimit from 'express-rate-limit';
 import validator from 'validator';
+import nodemailer from "nodemailer";
+
 
 
 
@@ -1490,7 +1492,189 @@ router.get("/event/ads/:id", (req: Request, res: Response, next: Function) => {
 });
 
 
-//rota recuperar senha
+// Rota para recuperar a senha que enviamos o link para recuperar senha
+
+const forgotPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 5, // máx. 5 requisições por IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({
+      status: 429,
+      error: "Too Many Requests",
+      message: "Muitas tentativas de recuperação de senha. Tente novamente em 15 minutos.",
+    });
+  },
+});
+
+
+const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1/forgot-password"; // Usa o valor do .env ou o padrão
+
+interface UserRow {
+  id: number;
+}
+
+// Rota para solicitar a recuperação de senha
+router.post("/forgot-password", forgotPasswordLimiter, async (req, res, next) => {
+  const { email } = req.body;
+
+  try {
+    if (!email) {
+      return next(createError(400, "Email é obrigatório"));
+    }
+
+    if (!validator.isEmail(email)) {
+      return next(createError(400, "Email inválido"));
+    }
+
+    const query = "SELECT * FROM users WHERE email = ?";
+    const [results]: any[] = await db.promise().query(query, [email]);
+
+    res.json({
+      message: "Se o e-mail estiver cadastrado, você receberá um link de recuperação.",
+    });
+
+    if (results.length === 0) {
+      return;
+    }
+
+    const user = results[0];
+
+    // Gera o token de recuperação com validade e tipo específico
+    const token = jwt.sign(
+      {
+        id: user.id,
+        email: user.email,
+        type: "password_reset",
+      },
+      JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+
+    // Monta o link de redefinição
+    const resetLink = `${process.env.FRONTEND_URL || 'http://127.0.0.1'}/resetar-senha?token=${token}`;
+
+    // Configura transporte de e-mail
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+
+    // Envia o e-mail com o link de recuperação
+    await transporter.sendMail({
+      from: `"Suporte - MeuSite" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: "Recuperação de Senha",
+      html: `
+        <p>Você solicitou a redefinição de senha. Clique no link abaixo para continuar:</p>
+        <p><a href="${resetLink}" style="background:#4CAF50;color:white;padding:10px 15px;text-decoration:none;border-radius:5px;">Redefinir Senha</a></p>
+        <p>Ou copie e cole o link no navegador: ${resetLink}</p>
+        <br/>
+        <p>Se você não solicitou isso, ignore este e-mail.</p>
+      `,
+    });
+
+  } catch (error: any) {
+    console.error("Erro em /forgot-password:", error);
+    return next(createError(500, "Erro interno ao enviar e-mail de recuperação"));
+  }
+});
+
+
+
+//rota de validar token para mudar a senha 
+const resetPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 10, // máx. 10 requisições por IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({
+      status: 429,
+      error: "Too Many Requests",
+      message: "Muitas tentativas de redefinir a senha. Tente novamente em 15 minutos.",
+    });
+  },
+});
+
+
+router.post("/reset-password", resetPasswordLimiter, async (req, res, next) => {
+  const { token, newPassword } = req.body;
+
+  try {
+    if (!token || !newPassword) {
+      return next(createError(400, "Token e nova senha são obrigatórios."));
+    }
+
+    // Valida força da nova senha
+    if (
+      !validator.isStrongPassword(newPassword, {
+        minLength: 8,
+        minLowercase: 1,
+        minUppercase: 1,
+        minNumbers: 1,
+        minSymbols: 1,
+      })
+    ) {
+      return next(createError(400, "A nova senha não é forte o suficiente."));
+    }
+
+    // Verifica e decodifica o token JWT
+    let decoded: any;
+    try {
+      decoded = jwt.verify(token, JWT_SECRET);
+    } catch (err: any) {
+      if (err.name === "TokenExpiredError") {
+        return next(createError(401, "Token expirado."));
+      }
+      return next(createError(400, "Token inválido."));
+    }
+
+    // Verifica se o tipo do token é correto (deve ser 'password_reset')
+    if (decoded.type !== "password_reset") {
+      return next(createError(400, "Token inválido para redefinição de senha."));
+    }
+
+    // Verifica se o token já foi usado
+    const [usedTokenResults]: any[] = await db.promise().query(
+      "SELECT * FROM used_tokens WHERE token = ?",
+      [token]
+    );
+
+    if (usedTokenResults.length > 0) {
+      return next(createError(400, "Este token já foi usado."));
+    }
+
+    const userId = decoded.id;
+
+    // Criptografa a nova senha
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    // Atualiza a senha no banco de dados
+    const queryUpdatePassword = "UPDATE users SET password = ? WHERE id = ?";
+    await db.promise().query(queryUpdatePassword, [hashedPassword, userId]);
+
+    // Registra a troca de senha no histórico
+    const queryInsertHistory = "INSERT INTO password_history (user_id, password_hash) VALUES (?, ?)";
+    await db.promise().query(queryInsertHistory, [userId, hashedPassword]);
+
+    // Marca o token como usado na tabela (após a senha ser alterada com sucesso)
+    await db.promise().query("INSERT INTO used_tokens (token) VALUES (?)", [token]);
+
+    res.json({ message: "Senha redefinida com sucesso!" });
+  } catch (err: any) {
+    console.error(err);
+    return next(createError(500, "Erro interno ao redefinir a senha."));
+  }
+});
+
+
+
+
 
 
 // //api contato whatsapp que armazena no banco de dados
