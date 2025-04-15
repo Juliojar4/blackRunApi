@@ -1326,6 +1326,179 @@ router.get("/event/:id", (req: Request, res: Response, next: Function) => {
         });
 });
 
+//api gera link pro whatsapp
+router.post("/contact", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  const { name, email, phone, subject, comments } = req.body;
+
+  // Regex to validate the phone number (you can adjust if needed)
+  const phoneRegex = /^\d{10,11}$/; // Example: phone number in 10 or 11 digits format
+
+  // Validate required fields and phone format
+  if (!name || name.length < 3 || name.length > 50 ||
+      !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length < 5 || email.length > 100 ||
+      !phone || !phoneRegex.test(phone) ||
+      !subject || subject.length < 3 || subject.length > 100) {
+      return next(createError(400, "Dados invalidos ou incompletos"));
+  }
+
+  try {
+      // Create a message for the WhatsApp link
+      const message = `Name: ${name || ""}
+      Email: ${email || ""}
+      Phone: ${phone}
+      Subject: ${subject || ""}
+      Comments: ${comments || ""}`;
+
+      const encodedMessage = encodeURIComponent(message);
+      const cleanPhone = phone.replace(/\D/g, "");
+
+      // Add country code for Brazil (55)
+      const internationalPhone = `55${cleanPhone}`;
+
+      const url = `https://wa.me/${internationalPhone}?text=${encodedMessage}`;
+
+      // Return the WhatsApp URL without storing in the database
+      res.status(200).json({ whatsappUrl: url });
+  } catch (error) {
+      console.error("Erro ao gerar link de contato", error);
+      return next(createError(500, "Erro ao gerar link de contato"));
+  }
+});
+
+//adiciona resultados do evento que e um link de um pdf
+router.post("/addeventresult", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  const { event_id, result_title, pdf_link } = req.body;
+
+  // Validação básica
+  if (!event_id || !result_title || !pdf_link) {
+    return next(createError(400, "Preencha todos os campos obrigatórios: event_id, result_title e pdf_link."));
+  }
+
+  const userId = (req as any).user.id;  // ID do usuário logado
+  const requesterRole = (req as any).user.role;  // Papel do usuário logado
+
+  // Verifica se o evento existe
+  const checkEventQuery = `SELECT id, owner_event, results FROM events WHERE id = ?`;
+  db.query(checkEventQuery, [event_id], (err, rows: any[]) => {
+    if (err) {
+      console.error("Erro ao verificar evento:", err.message);
+      return next(createError(500, "Erro ao verificar evento"));
+    }
+
+    if (rows.length === 0) {
+      return next(createError(404, "Evento não encontrado"));
+    }
+
+    const event = rows[0];
+
+    // Verificação para garantir que 'events_owner' só pode adicionar resultados aos eventos que ele criou
+    if (requesterRole === "events_owner" && event.owner_event !== userId) {
+      return next(createError(403, "Você não tem permissão para adicionar resultados a este evento"));
+    }
+
+    // Verificar se já existem resultados
+    let newResults = [
+      { title: result_title, pdf: pdf_link }
+    ];
+
+    // Se já houver resultados, substituímos todos os valores atuais por um novo conjunto
+    if (event.results && event.results.length > 0) {
+      newResults = [
+        { title: result_title, pdf: pdf_link }  // Substituímos o valor atual
+      ];
+    }
+
+    // Atualiza o campo "results" com o novo valor ou substitui os existentes
+    const updateResultsQuery = `
+      UPDATE events
+      SET results = ?
+      WHERE id = ?
+    `;
+    const updateResultsValues = [JSON.stringify(newResults), event_id];
+
+    db.query(updateResultsQuery, updateResultsValues, (err, result: any) => {
+      if (err) {
+        console.error("Erro ao atualizar resultados:", err.message);
+        return next(createError(500, "Erro ao atualizar resultados do evento"));
+      }
+
+      console.log(`Resultado do evento ${event_id} atualizado com sucesso.`);
+      res.status(200).json({ message: "Resultado do evento atualizado com sucesso", event_id });
+    });
+  });
+});
+
+
+
+
+// //api contato whatsapp que armazena no banco de dados
+// router.post("/contact", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+//   const { name, email, phone, subject, comments } = req.body;
+
+//   // Regex to validate the phone number (you can adjust if needed)
+//   const phoneRegex = /^\d{10,11}$/; // Example: phone number in 10 or 11 digits format
+
+//   // Validate required fields and phone format
+//   if (!name || name.length < 3 || name.length > 50 ||
+//       !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length < 5 || email.length > 100 ||
+//       !phone || !phoneRegex.test(phone) ||
+//       !subject || subject.length < 3 || subject.length > 100) {
+//       return next(createError(400, "Invalid or incomplete data."));
+//   }
+
+//   try {
+//       // Check if the phone already exists in the database
+//       const checkPhoneQuery = "SELECT id FROM contacts WHERE phone = ?";
+//       db.query(checkPhoneQuery, [phone], (err: QueryError | null, result: any) => {
+//           if (err) {
+//               console.error("Error checking phone:", err);
+//               return next(createError(500, "Error checking if the phone is already registered."));
+//           }
+
+//           if (result.length > 0) {
+//               // Phone already exists, return error 409 (Conflict)
+//               return next(createError(409, "A contact with this phone number already exists."));
+//           }
+
+//           // If the phone doesn't exist, proceed with registering the contact
+//           const message = `Name: ${name || ""}
+// Email: ${email || ""}
+// Phone: ${phone}
+// Subject: ${subject || ""}
+// Comments: ${comments || ""}`;
+
+//           const encodedMessage = encodeURIComponent(message);
+//           const cleanPhone = phone.replace(/\D/g, "");
+
+//           const url = `https://wa.me/${cleanPhone}?text=${encodedMessage}`;
+
+//           // Insert the contact into the database
+//           const query = `
+//               INSERT INTO contacts (name, email, phone, subject, comments)
+//               VALUES (?, ?, ?, ?, ?)
+//           `;
+//           const values = [name, email, phone, subject, comments];
+
+//           db.query(query, values, (err: QueryError | null) => {
+//               if (err) {
+//                   console.error("Error registering the contact:", err);
+//                   return next(createError(500, "Error registering the contact."));
+//               }
+
+//               // Success message
+//               console.log(`New contact registered: ${name} - Phone: ${phone}`);
+
+//               // Return the WhatsApp URL
+//               res.status(201).json({ whatsappUrl: url });
+//           });
+//       });
+//   } catch (error) {
+//       console.error("Error creating the contact:", error);
+//       return next(createError(500, "Error creating the contact."));
+//   }
+// });
+
+
 // Buscar simples
 // router.get("/search", (req: Request, res: Response) => {
 //     const search = (req.query.search as string) || "itapetininga";
