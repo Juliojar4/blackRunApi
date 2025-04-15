@@ -1556,34 +1556,39 @@ router.post("/forgot-password", forgotPasswordLimiter, async (req, res, next) =>
       return next(createError(400, "Email inválido"));
     }
 
-    const query = "SELECT * FROM users WHERE email = ?";
-    const [results]: any[] = await db.promise().query(query, [email]);
+    const [results]: any[] = await db.promise().query("SELECT * FROM users WHERE email = ?", [email]);
 
+    // Sempre responde igual, mesmo se o e-mail não existir
     res.json({
       message: "Se o e-mail estiver cadastrado, você receberá um link de recuperação.",
     });
 
-    if (results.length === 0) {
-      return;
-    }
+    if (results.length === 0) return;
 
     const user = results[0];
 
-    // Gera o token de recuperação com validade e tipo específico
+    // Invalida tokens anteriores
+    await db.promise().query(
+      "UPDATE password_reset_tokens SET used = TRUE WHERE user_id = ?",
+      [user.id]
+    );
+
+    // Gera token válido por 1 hora
     const token = jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        type: "password_reset",
-      },
+      { id: user.id, email: user.email, type: "password_reset" },
       JWT_SECRET,
       { expiresIn: "1h" }
     );
 
-    // Monta o link de redefinição
-    const resetLink = `${process.env.FRONTEND_URL || 'http://127.0.0.1'}/resetar-senha?token=${token}`;
+    // Salva token na tabela
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    await db.promise().query(
+      "INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES (?, ?, ?)",
+      [user.id, token, expiresAt]
+    );
 
-    // Configura transporte de e-mail
+    const resetLink = `${FRONTEND_URL.replace(/\/$/, '')}/resetar-senha?token=${token}`;
+
     const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
@@ -1592,11 +1597,10 @@ router.post("/forgot-password", forgotPasswordLimiter, async (req, res, next) =>
       },
     });
 
-    // Envia o e-mail com o link de recuperação
     await transporter.sendMail({
-      from: `"Suporte - MeuSite" <${process.env.EMAIL_USER}>`,
+      from: `"Recuperação de Senha - Nome do Projeto" <${process.env.EMAIL_USER}>`,
       to: email,
-      subject: "Recuperação de Senha",
+      subject: "Recuperação de Senha - Nome do Projeto",
       html: `
         <p>Você solicitou a redefinição de senha. Clique no link abaixo para continuar:</p>
         <p><a href="${resetLink}" style="background:#4CAF50;color:white;padding:10px 15px;text-decoration:none;border-radius:5px;">Redefinir Senha</a></p>
@@ -1638,7 +1642,6 @@ router.post("/reset-password", resetPasswordLimiter, async (req, res, next) => {
       return next(createError(400, "Token e nova senha são obrigatórios."));
     }
 
-    // Valida força da nova senha
     if (
       !validator.isStrongPassword(newPassword, {
         minLength: 8,
@@ -1651,30 +1654,20 @@ router.post("/reset-password", resetPasswordLimiter, async (req, res, next) => {
       return next(createError(400, "A nova senha não é forte o suficiente."));
     }
 
-    // Verifica e decodifica o token JWT
-    let decoded: any;
-    try {
-      decoded = jwt.verify(token, JWT_SECRET);
-    } catch (err: any) {
-      if (err.name === "TokenExpiredError") {
-        return next(createError(401, "Token expirado."));
-      }
-      return next(createError(400, "Token inválido."));
-    }
-
-    // Verifica se o tipo do token é correto (deve ser 'password_reset')
-    if (decoded.type !== "password_reset") {
-      return next(createError(400, "Token inválido para redefinição de senha."));
-    }
-
-    // Verifica se o token já foi usado
-    const [usedTokenResults]: any[] = await db.promise().query(
-      "SELECT * FROM used_tokens WHERE token = ?",
+    // Verifica se o token existe, está ativo e não expirado
+    const [tokenResults]: any[] = await db.promise().query(
+      "SELECT * FROM password_reset_tokens WHERE token = ? AND used = FALSE AND expires_at > NOW()",
       [token]
     );
 
-    if (usedTokenResults.length > 0) {
-      return next(createError(400, "Este token já foi usado."));
+    if (tokenResults.length === 0) {
+      return next(createError(400, "Token inválido ou expirado."));
+    }
+
+    const decoded = jwt.verify(token, JWT_SECRET) as any;
+
+    if (decoded.type !== "password_reset") {
+      return next(createError(400, "Token inválido para redefinição de senha."));
     }
 
     const userId = decoded.id;
@@ -1682,23 +1675,31 @@ router.post("/reset-password", resetPasswordLimiter, async (req, res, next) => {
     // Criptografa a nova senha
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    // Atualiza a senha no banco de dados
-    const queryUpdatePassword = "UPDATE users SET password = ? WHERE id = ?";
-    await db.promise().query(queryUpdatePassword, [hashedPassword, userId]);
+    // Atualiza a senha
+    await db.promise().query("UPDATE users SET password = ? WHERE id = ?", [hashedPassword, userId]);
 
-    // Registra a troca de senha no histórico
-    const queryInsertHistory = "INSERT INTO password_history (user_id, password_hash) VALUES (?, ?)";
-    await db.promise().query(queryInsertHistory, [userId, hashedPassword]);
+    // Registra no histórico
+    await db.promise().query(
+      "INSERT INTO password_history (user_id, password_hash) VALUES (?, ?)",
+      [userId, hashedPassword]
+    );
 
-    // Marca o token como usado na tabela (após a senha ser alterada com sucesso)
-    await db.promise().query("INSERT INTO used_tokens (token) VALUES (?)", [token]);
+    // Marca o token como usado
+    await db.promise().query(
+      "UPDATE password_reset_tokens SET used = TRUE WHERE token = ?",
+      [token]
+    );
 
     res.json({ message: "Senha redefinida com sucesso!" });
   } catch (err: any) {
-    console.error(err);
+    console.error("Erro em /reset-password:", err);
+    if (err.name === "TokenExpiredError") {
+      return next(createError(401, "Token expirado."));
+    }
     return next(createError(500, "Erro interno ao redefinir a senha."));
   }
 });
+
 
 
 
