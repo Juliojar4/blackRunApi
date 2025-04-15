@@ -5,30 +5,17 @@ meta:
   created: 1744035209311
   modified: 1744053176705
 collection:
-  - url: http://localhost:3000/api/eventos
-    name: Eventos Disponiveis
+  - url: http://localhost:3000/api/events
+    name: Todos Eventos
     meta:
       id: req_7d8cffbe81b04e70a93688223a0efc79
       created: 1591123366881
-      modified: 1744296148436
+      modified: 1744653648814
       isPrivate: false
       sortKey: -1591366399688.9043
     method: GET
     body:
       mimeType: application/json
-      text: |-
-        {
-        	 "email": "mercado@gmail.com",
-        	 "name": "Mercado do Ze",
-           "whatsapp": "67 99992-2323",
-           "latitude": -22.2333477,
-           "longitude": -54.8125523,
-           "city": "Dourados" ,
-           "uf": "MS",
-        	 "items": [
-        		6,3
-        	]
-        }
     headers:
       - id: pair_d57c19a352154cd487b24b2ed9db62fa
         name: Content-Type
@@ -46,9 +33,9 @@ collection:
     meta:
       id: req_927c0cb735064dfdb1852c18aa791c07
       created: 1744053891861
-      modified: 1744296081172
+      modified: 1744384496239
       isPrivate: false
-      sortKey: -1591366399694.8125
+      sortKey: -1591366399749.5
     method: GET
     body:
       mimeType: application/json
@@ -64,14 +51,14 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/search?search=corrida
+  - url: http://127.0.0.1:3000/api/search?term=corrida&tags=teste&date=2025-02-02
     name: Barra de Busca
     meta:
       id: req_8c1a533523b44d369b56fc0bedb4fa96
       created: 1744054068512
-      modified: 1744372441825
+      modified: 1744717128435
       isPrivate: false
-      sortKey: -1591366399688.5625
+      sortKey: -1591366399688.9287
     method: GET
     body:
       mimeType: application/json
@@ -92,16 +79,17 @@ collection:
     meta:
       id: req_fe5b721d6b3c440f9abb50205e765029
       created: 1744056135686
-      modified: 1744295245909
+      modified: 1744722818091
       isPrivate: false
-      sortKey: -1591366399699.5
+      sortKey: -1591366399768.25
     method: POST
     body:
       mimeType: application/json
       text: |
         {
           "email": "lluispaulop@gmail.com",
-          "password": "L12345678p"
+          "password": "l12345678p"
+        	
         }
     headers:
       - id: pair_d57c19a352154cd487b24b2ed9db62fa
@@ -115,12 +103,12 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/novousuario
+  - url: http://localhost:3000/api/newuser
     name: Criar Conta
     meta:
       id: req_4b52e1609da64da684f9963bb92e6756
       created: 1744057190306
-      modified: 1744374788134
+      modified: 1744713846656
       isPrivate: false
       sortKey: -1591366399712
     method: POST
@@ -128,23 +116,10 @@ collection:
       mimeType: application/json
       text: |
         {
-          "name": "Luis",
-          "email": "13lluispaulop@gmail.com",
-          "password": "L12345678p",
-          "endereco": "Rua Teste",
-          "numerocasa": 123,
-          "bairro": "Centro",
-          "cep": 12345678,
-          "cidade": "Itapetininga",
-          "estado": "SP",
-          "pais": "Brasil",
-          "telefone": 11912345678,
-          "contatoemergencia": 11987654321,
-          "nomecontatodeemergencia": "Maria da Silva",
-          "datanascimento": "09-10-2000",
-          "sexo": "Masculino",
-          "aceitarecebermkt": true,
-        	"role": "admin"
+          "first_name": "Luis",
+          "last_name": "Amaral",
+          "email": "1lluispaulop@gmail.com",
+          "password": "l12345678p"
         }
     headers:
       - id: pair_d57c19a352154cd487b24b2ed9db62fa
@@ -181,12 +156,12 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/novoevento
+  - url: http://localhost:3000/api/newevent
     name: Cadastrar Evento Completo
     meta:
       id: req_e4991b93e1954a9d9c36ebb8b77d4290
       created: 1744224915184
-      modified: 1744374822086
+      modified: 1744722610356
       isPrivate: false
       sortKey: -1591366399689.3438
     method: POST
@@ -195,26 +170,30 @@ collection:
       text: >
         {
           "title": "Desafio das Trilhas",
+        	"status": "publicado",
           "description": "Corrida em trilha com diversos níveis.",
           "highlight_image": "https://site.com/img.jpg",
-          "start_date": "10-03-2025",
-          "end_date": "10-11-2025",
-          "start_time": "07:00",
-          "end_time": "12:00",
+        	"maximum_capacity": 500,
+          "eventstart_datetime": "2025-10-10T07:00:00",
+          "eventend_datetime": "2025-10-10T12:00:00",
           "opening_datetime": "2025-08-01T08:00:00",
           "closing_datetime": "2025-08-09T18:00:00",
           "location_name": "Parque Natural",
-          "full_address": "Estrada das Trilhas, KM 12 - Serra Verde",
+          "address": "Estrada das Trilhas",
+          "address_number": "KM 12",
+          "address_neighborhood": "Serra Verde",
+          "city": "Belo Horizonte",
+          "state": "MG",
+          "country": "Brasil",
           "organizer_name": "Trail Eventos",
           "organizer_site": "https://traileventos.com",
           "organizer_phone": "(31) 99999-8888",
           "general_info": "Use tênis apropriado.",
-          "official_photos": "https://site.com/foto1.jpg,https://site.com/foto2.jpg",
+          "official_photos": ["https://site.com/foto1.jpg", "https://site.com/foto2.jpg"],
           "rules": "É obrigatório o uso de número de peito.",
           "general_notice": "Evite deixar lixo na trilha.",
           "important_notice": "Chegar 1h antes do início.",
           "hide_price": false,
-          "status": "publicado",
           "visibility": "publico",
           "sponsors": [
             {
@@ -228,19 +207,21 @@ collection:
             "image2": "https://site.com/ads/ad2.jpg"
           },
           "results": {
-            "title": "Resultados Gerais",
-            "pdf": "https://site.com/resultados.pdf"
+            "title": "",
+            "pdf": ""
           },
-          "modalities": [
+          "variations": [
             {
               "title": "Trilha Curta - 5KM",
               "price": 70,
+        			"maximum_capacity": 200,
               "route_description": "Trilha leve, terreno plano.",
               "official_photo": "https://site.com/percurso/5km.jpg"
             },
             {
               "title": "Trilha Longa - 10KM",
               "price": 100,
+        			 "tickets_available": 150,
               "route_description": "Subidas, terreno irregular.",
               "official_photo": "https://site.com/percurso/10km.jpg"
             }
@@ -259,12 +240,12 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/delevento/2
+  - url: http://localhost:3000/api/delevent/8
     name: Deletar Evento Completo
     meta:
       id: req_5ef0a636c45f4782a7431e553919c9b4
       created: 1744226098093
-      modified: 1744372386542
+      modified: 1744716608537
       isPrivate: false
       sortKey: -1591366399688.9531
     method: DELETE
@@ -282,12 +263,12 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/evento/5
-    name: Editar Evento Completo
+  - url: http://localhost:3000/api/events/edit/1
+    name: Editar Evento
     meta:
       id: req_fa74c75e897846049f90400c7365fae5
       created: 1744296118220
-      modified: 1744372363273
+      modified: 1744653970533
       isPrivate: false
       sortKey: -1591366399689.1484
     method: PUT
@@ -295,26 +276,31 @@ collection:
       mimeType: application/json
       text: >
         {
-        	"title": "Teste Edicao",
-          "highlight_image": "https://1234/img.jpg",
-          "start_date": "10-03-2025",
-          "end_date": "10-11-2025",
-          "start_time": "07:00",
-          "end_time": "12:00",
-          "opening_datetime": "2025-08-01T08:00:00",
-          "closing_datetime": "2025-08-09T18:00:00",
-          "location_name": "Teste",
-          "full_address": "Estrada das Trilhas, KM 12 - Serra Verde",
+          "title": "Corrida 1",
+          "status": "publicado",
+          "description": "Corrida em trilha com diversos níveis.",
+          "highlight_image": "https://site.com/img.jpg",
+          "maximum_capacity": 500,
+          "eventstart_datetime": "2025-02-02T07:00:00",
+          "eventend_datetime": "2025-02-02T12:00:00",
+          "opening_datetime": "2025-02-02T08:00:00",
+          "closing_datetime": "2025-02-02T18:00:00",
+          "location_name": "Parque Natural",
+          "address": "Estrada das Trilhas",
+          "address_number": "KM 12",
+          "address_neighborhood": "Serra Verde",
+          "city": "Belo Horizonte",
+          "state": "MG",
+          "country": "Brasil",
           "organizer_name": "Trail Eventos",
           "organizer_site": "https://traileventos.com",
           "organizer_phone": "(31) 99999-8888",
           "general_info": "Use tênis apropriado.",
-          "official_photos": "https://site.com/foto1.jpg,https://site.com/foto2.jpg",
+          "official_photos": ["https://site.com/foto1.jpg", "https://site.com/foto2.jpg"],
           "rules": "É obrigatório o uso de número de peito.",
           "general_notice": "Evite deixar lixo na trilha.",
           "important_notice": "Chegar 1h antes do início.",
           "hide_price": false,
-          "status": "publicado",
           "visibility": "publico",
           "sponsors": [
             {
@@ -330,22 +316,7 @@ collection:
           "results": {
             "title": "Resultados Gerais",
             "pdf": "https://site.com/resultados.pdf"
-          },
-          "modalities": [
-            {
-              "title": "Trilha Curta - 5KM",
-              "price": 70,
-              "route_description": "Trilha leve, terreno plano.",
-              "official_photo": "https://site.com/percurso/5km.jpg"
-            },
-            {
-              "title": "Trilha Longa - 10KM",
-              "price": 100,
-              "route_description": "Subidas, terreno irregular.",
-              "official_photo": "https://site.com/percurso/10km.jpg"
-            }
-          ],
-          "tags": ["corrida", "trilha", "aventura"]
+          }
         }
     headers:
       - id: pair_d57c19a352154cd487b24b2ed9db62fa
@@ -359,29 +330,300 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/evento/5
-    name: Evento
+  - url: http://localhost:3000/api/event/9
+    name: Evento Especifico
     meta:
       id: req_9634b19c07cb486aac4940e278a6fd88
       created: 1744296142297
-      modified: 1744372410526
+      modified: 1744722623874
       isPrivate: false
       sortKey: -1591366399688.8555
     method: GET
     body:
       mimeType: application/json
-      text: |-
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/events/future
+    name: Eventos Futuros
+    meta:
+      id: req_e0c476d1053547559c3a1d53e5ab3717
+      created: 1744375849007
+      modified: 1744653687825
+      isPrivate: false
+      sortKey: -1591366399688.88
+    method: GET
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/events/past
+    name: Eventos Passados
+    meta:
+      id: req_3ff8e9d07e834dbe90a25b89b4fab5c4
+      created: 1744375855702
+      modified: 1744653725879
+      isPrivate: false
+      sortKey: -1591366399688.8677
+    method: GET
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/user/2
+    name: Editar Conta Usuario
+    meta:
+      id: req_12de1c33f7dd4f128df24fff4e7f92bf
+      created: 1744381744239
+      modified: 1744662081279
+      isPrivate: false
+      sortKey: -1591366399705.75
+    method: PUT
+    body:
+      mimeType: application/json
+      text: |
         {
-        	 "email": "mercado@gmail.com",
-        	 "name": "Mercado do Ze",
-           "whatsapp": "67 99992-2323",
-           "latitude": -22.2333477,
-           "longitude": -54.8125523,
-           "city": "Dourados" ,
-           "uf": "MS",
-        	 "items": [
-        		6,3
-        	]
+          "first_name": "Luis12",
+          "last_name": "Amaral",
+          "email": "2lluispaulop@gmail.com",
+          "password": "senha123",
+          "address": "Rua X, 123",
+          "house_number": 123,
+          "neighborhood": "Centro",
+          "postal_code": "12345-678",
+          "city": "Cidade Exemplo",
+          "state": "EX",
+          "country": "Brasil",
+          "phone": 1234567890,
+          "emergency_contact_phone": 9876543210,
+          "emergency_contact_name": "Maria Amaral",
+          "birth_date": "1990-01-01",
+          "gender": "Male",
+          "marketing_opt_in": 1
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/user/role/2
+    name: Mudar Permissoes do Usuario
+    meta:
+      id: req_c0ac383ef7404fb992f50d08a480ef34
+      created: 1744384330489
+      modified: 1744714788765
+      isPrivate: false
+      sortKey: -1591366399702.625
+    method: PUT
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "role": "events_owner"
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/user/delete/1
+    name: Apagar Usuario
+    meta:
+      id: req_f4cb6b5087374d0b8083de4b76e9ba75
+      created: 1744632279960
+      modified: 1744663958468
+      isPrivate: false
+      sortKey: -1591366399695.9844
+    method: DELETE
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/variations/edit/7
+    name: Editar Variacoes
+    meta:
+      id: req_37a9082e25664cde9016f9a56e1cb431
+      created: 1744649198840
+      modified: 1744715367387
+      isPrivate: false
+      sortKey: -1591366399689.0508
+    method: PUT
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "event_id": 7,
+          "variations": [
+            {
+              "id": 13,
+              "title": "Trilha Curta - 155KM",
+              "price": 100,
+              "route_description": "Trilha leve, terreno plano.",
+              "official_photo": "https://site.com/percurso/5km.jpg",
+              "tickets_available": 1200
+            },
+            {
+              "id": 14,
+              "title": "Trilha Longa - 150KM",
+              "price": 100,
+              "route_description": "Subidas, terreno irregular.",
+              "official_photo": "https://site.com/percurso/10km.jpg",
+              "tickets_available": 1150
+            }
+          ]
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/tags/edit/7
+    name: Editar Tags
+    meta:
+      id: req_930abfd3529044f3ab39d090dbcaf0d5
+      created: 1744649216880
+      modified: 1744716165638
+      isPrivate: false
+      sortKey: -1591366399689.002
+    method: PUT
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "tags": [
+            {
+              "tagId": 19,
+              "newName": "teste"
+            },
+            {
+              "tagId": 20,
+              "newName": "teste 2"
+            },
+        		{
+              "tagId": 21,
+              "newName": "teste 3"
+            }
+          ]
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/contact
+    name: Contato Whatsapp
+    meta:
+      id: req_b497ad4cb37d407aa6df501603ee9aaa
+      created: 1744720639648
+      modified: 1744722469815
+      isPrivate: false
+      sortKey: -1591366399588.8555
+    method: POST
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "name": "Teste",
+          "email": "joao.silva@email.com",
+          "phone": "15996309753",
+          "subject": "Dúvida sobre produto",
+          "comments": "Gostaria de mais informações sobre o produto X."
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/addeventresult
+    name: Adicionar Resultado do Evento
+    meta:
+      id: req_018c2172302c43e696a9c9d9e134ae02
+      created: 1744722452201
+      modified: 1744723230863
+      isPrivate: false
+      sortKey: -1591366399538.8555
+    method: POST
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "event_id": 9,
+          "result_title": "Resultados da Corrida - 2024",
+          "pdf_link": "https://example.com/resultados-corrida-2024.pdf"
         }
     headers:
       - id: pair_d57c19a352154cd487b24b2ed9db62fa
@@ -400,27 +642,28 @@ cookieJar:
   meta:
     id: jar_2d4465a6b1674f5b8d78b80f311eb135
     created: 1591105644259
-    modified: 1744372266838
+    modified: 1744722819378
   cookies:
     - key: connect.sid
-      value: s%3AIx9u9E4X1u3a9CJXrFEG2sRqOr9kVeQN.ywYD35hJf5wNuq6nSL5fWH7p7XqC44GEGUQdCil7BgU
+      value: s%3AYVDp_LHIAbLOwMuelCO8C_vMXhhFXXSc.VKkb0yytXUf%2FKbGDGQvbLVe7UEMcOSrnsCsq2ER0%2FH4
       domain: localhost
       path: /
       httpOnly: true
       hostOnly: true
       creation: 2025-04-07T20:03:12.171Z
-      lastAccessed: 2025-04-11T11:51:06.838Z
-      id: 5255275a-980e-4a01-a0d5-3005393cfd33
+      lastAccessed: 2025-04-15T13:13:39.378Z
+      id: 545f0fab-2817-49f3-9d4f-72ac350e11ad
     - key: token
-      value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwibmFtZSI6Ikx1aXMiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3NDQzNzIyNjYsImV4cCI6MTc0NDQ1ODY2Nn0.MXgpHXIOM7eKqe6Lw6KZ6lL2r1nsCz7cb-kZSVQ1yrI
+      value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwibmFtZSI6Ikx1aXMiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3NDQ3MjI4MTksImV4cCI6MTc0NDgwOTIxOX0.i_lKHS0G3_DzH3Rq9M1OJU-72TdwGwQYkRmpN2sfd1Q
       maxAge: 86400
       domain: localhost
       path: /
       httpOnly: true
       hostOnly: true
       creation: 2025-04-09T16:50:41.962Z
-      lastAccessed: 2025-04-11T11:51:06.836Z
-      id: df2d67fa-e8e9-4998-bbf0-39dd256b4613
+      lastAccessed: 2025-04-15T13:13:39.378Z
+      sameSite: strict
+      id: 44ec7ccc-0dd0-4500-a4e7-ce47752611a6
 environments:
   name: Base Environment
   meta:
