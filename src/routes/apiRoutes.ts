@@ -137,73 +137,101 @@ router.get("/logout", (req: Request, res: Response, next: NextFunction) => {
 
 // Registro Completo
 router.post("/newuser", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const {
-        first_name,
-        last_name,
-        email,
-        password
-    } = req.body;
+  const {
+      first_name,
+      last_name,
+      email,
+      password
+  } = req.body;
 
-    // Regex e validações
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/;
+  // Regex e validações
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    const userRole = "user"; // sempre será usuário por padrão
+  // Regex para senha com 8 caracteres, 1 letra minúscula, 1 letra maiúscula, 1 número, 1 símbolo
+  const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>])[a-zA-Z\d!@#$%^&*(),.?":{}|<>]{8,}$/;
+  
+  const userRole = "user"; // sempre será usuário por padrão
 
-    // Validações
-    if (
-        !first_name || first_name.length < 3 || first_name.length > 50 ||
-        !last_name || last_name.length < 3 || last_name.length > 50 ||
-        !email || !emailRegex.test(email) || email.length < 5 || email.length > 100 ||
-        !password || !passwordRegex.test(password)
-    ) {
-        return next(createError(400, "dados invalidos ou incompletos."));
-    }
+  // Validações
+  if (
+      !first_name || first_name.length < 3 || first_name.length > 50 ||
+      !last_name || last_name.length < 3 || last_name.length > 50 ||
+      !email || !emailRegex.test(email) || email.length < 5 || email.length > 100 ||
+      !password || !passwordRegex.test(password)
+  ) {
+      // Verificar se o problema é com a senha
+      if (!password) {
+          return next(createError(400, "A senha é obrigatória."));
+      }
 
-    try {
-        // Primeiro, verificar se o email já existe
-        const checkEmailQuery = "SELECT id FROM users WHERE email = ?";
-        db.query(checkEmailQuery, [email], (err: QueryError | null, result: any) => {
-            if (err) {
-                console.error("Error checking email:", err);
-                return next(createError(500, "erro checar se o email e valido."));
-            }
+      if (password.length < 8) {
+          return next(createError(400, "A senha deve ter pelo menos 8 caracteres."));
+      }
 
-            if (result.length > 0) {
-                // Email already exists, return error 409
-                return next(createError(409, "Não foi possivel criar conta com esse email."));
-            }
+      if (!/[a-z]/.test(password)) {
+          return next(createError(400, "A senha deve conter pelo menos uma letra minúscula."));
+      }
 
-            // If email does not exist, continue with user creation
-            const hashedPassword = bcrypt.hashSync(password, 10);
+      if (!/[A-Z]/.test(password)) {
+          return next(createError(400, "A senha deve conter pelo menos uma letra maiúscula."));
+      }
 
-            const query = `
-                INSERT INTO users (
-                    first_name, last_name, email, password, role
-                ) VALUES (?, ?, ?, ?, ?)
-            `;
+      if (!/\d/.test(password)) {
+          return next(createError(400, "A senha deve conter pelo menos um número."));
+      }
 
-            const values = [
-                first_name, last_name, email, hashedPassword, userRole
-            ];
+      if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
+          return next(createError(400, "A senha deve conter pelo menos um símbolo especial."));
+      }
 
-            db.query(query, values, (err: QueryError | null) => {
-                if (err) {
-                    console.error("Error registering user:", err);
-                    return next(createError(500, "Error registering user."));
-                }
+      return next(createError(400, "Dados inválidos ou incompletos."));
+  }
 
-                // Log message when user is created successfully
-                console.log(`Novo usuario criado: ${first_name} ${last_name} - Email: ${email}`);
+  try {
+      // Primeiro, verificar se o email já existe
+      const checkEmailQuery = "SELECT id FROM users WHERE email = ?";
+      db.query(checkEmailQuery, [email], (err: QueryError | null, result: any) => {
+          if (err) {
+              console.error("Error checking email:", err);
+              return next(createError(500, "Erro ao verificar se o email é válido."));
+          }
 
-                res.status(201).json({ message: "Usuario registrado com sucesso" });
-            });
-        });
-    } catch (error) {
-        console.error("erro ao criar conta:", error);
-        return next(createError(500, "erro ao criar conta."));
-    }
+          if (result.length > 0) {
+              // Email já existe, retorna erro 409
+              return next(createError(409, "Não foi possível criar conta com esse email."));
+          }
+
+          // Se o email não existe, continua com a criação do usuário
+          const hashedPassword = bcrypt.hashSync(password, 10);
+
+          const query = `
+              INSERT INTO users (
+                  first_name, last_name, email, password, role
+              ) VALUES (?, ?, ?, ?, ?)
+          `;
+
+          const values = [
+              first_name, last_name, email, hashedPassword, userRole
+          ];
+
+          db.query(query, values, (err: QueryError | null) => {
+              if (err) {
+                  console.error("Error registering user:", err);
+                  return next(createError(500, "Erro ao registrar usuário."));
+              }
+
+              // Log de sucesso
+              console.log(`Novo usuário criado: ${first_name} ${last_name} - Email: ${email}`);
+
+              res.status(201).json({ message: "Usuário registrado com sucesso!" });
+          });
+      });
+  } catch (error) {
+      console.error("Erro ao criar conta:", error);
+      return next(createError(500, "Erro ao criar conta."));
+  }
 });
+
 
 //editar informacoes do usuario
 router.put("/user/:id", checkAuth, checkRole(["admin", "events_owner", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
