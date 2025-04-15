@@ -28,286 +28,6 @@ router.get("/", (req: Request, res: Response) => {
     res.json({ title: "Blackrun", userName });
 });
 
-// Registro Completo
-router.post("/newuser", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const {
-        nome,
-        sobrenome,
-        email,
-        senha
-    } = req.body;
-
-    // Regex e validações
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const senhaRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/;
-
-    const userRole = "user"; // sempre será usuário por padrão
-
-    // Validações
-    if (
-        !nome || nome.length < 3 || nome.length > 50 ||
-        !sobrenome || sobrenome.length < 3 || sobrenome.length > 50 ||
-        !email || !emailRegex.test(email) || email.length < 5 || email.length > 100 ||
-        !senha || !senhaRegex.test(senha)
-    ) {
-        return next(createError(400, "dados invalidos ou incompletos."));
-    }
-
-    try {
-        // Primeiro, verificar se o email já existe
-        const checkEmailQuery = "SELECT id FROM users WHERE email = ?";
-        db.query(checkEmailQuery, [email], (err: QueryError | null, result: any) => {
-            if (err) {
-                console.error("Error checking email:", err);
-                return next(createError(500, "erro checar se o email e valido."));
-            }
-
-            if (result.length > 0) {
-                // Email already exists, return error 409
-                return next(createError(409, "Não foi possivel criar conta com esse email."));
-            }
-
-            // If email does not exist, continue with user creation
-            const hashedPassword = bcrypt.hashSync(senha, 10);
-
-            const query = `
-                INSERT INTO users (
-                    first_name, last_name, email, password, role
-                ) VALUES (?, ?, ?, ?, ?)
-            `;
-
-            const values = [
-                nome, sobrenome, email, hashedPassword, userRole
-            ];
-
-            db.query(query, values, (err: QueryError | null) => {
-                if (err) {
-                    console.error("Error registering user:", err);
-                    return next(createError(500, "Error registering user."));
-                }
-
-                // Log message when user is created successfully
-                console.log(`Novo usuario criado: ${nome} ${sobrenome} - Email: ${email}`);
-
-                res.status(201).json({ message: "Usuario registrado com sucesso" });
-            });
-        });
-    } catch (error) {
-        console.error("erro ao criar conta:", error);
-        return next(createError(500, "erro ao criar conta."));
-    }
-});
-
-//editar informacoes do usuario
-router.put("/user/:id", checkAuth, checkRole(["admin", "events_owner", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const { id } = req.params;
-    const userId = (req as any).user.id; // Agora 'req.user' contém as informações do usuário decodificadas pelo middleware 'checkAuth'
-    const requesterRole = (req as any).user.role;
-
-    // Busca o usuário alvo
-    db.query("SELECT role FROM users WHERE id = ?", [id], async (err: QueryError | null, result: any[]) => {
-        if (err) return next(createError(500, "Erro ao verificar o cargo do usuário alvo"));
-        if (result.length === 0) return next(createError(404, "Usuário não encontrado"));
-
-        const targetRole = result[0].role;
-
-        // Regras de permissão
-        if (userId != id && requesterRole === "user") {
-            return next(createError(403, "voce so pode editar a própria conta."));
-        }
-
-        if (userId != id && requesterRole === "events_owner") {
-            return next(createError(403, "voce so pode editar a própria conta."));
-        }
-
-        // admin pode tudo – sem bloqueio
-        // Prosseguir com a edição
-        const {
-            first_name, last_name, email, password, address,
-            house_number, neighborhood, postal_code, city,
-            state, country, phone, emergency_contact_phone,
-            emergency_contact_name, birth_date, gender, marketing_opt_in
-        } = req.body;
-
-        if (Object.keys(req.body).length === 0) {
-            return next(createError(400, "Pelo menos um campo precisa ser enviado para a edição"));
-        }
-
-        const senhaRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/;
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (
-            first_name && (first_name.length < 3 || first_name.length > 100) ||
-            last_name && (last_name.length < 3 || last_name.length > 100) ||
-            password && !senhaRegex.test(password) ||
-            email && !emailRegex.test(email)
-        ) {
-            return next(createError(400, "Dados inválidos ou incompletos."));
-        }
-
-        const hashedPassword = password ? bcrypt.hashSync(password, 10) : undefined;
-
-        // Proibido alterar esses campos
-        const camposProibidos = ['role', 'created_at', 'updated_at', 'updated_by'];
-        for (const campo of camposProibidos) {
-            if (req.body.hasOwnProperty(campo)) {
-                return next(createError(400, `O campo '${campo}' não pode ser alterado por esta rota.`));
-            }
-        }
-
-        const updateFields: any = {
-            first_name,
-            last_name,
-            password: hashedPassword,
-            email,
-            address,
-            house_number,
-            neighborhood,
-            postal_code,
-            city,
-            state,
-            country,
-            phone,
-            emergency_contact_phone,
-            emergency_contact_name,
-            birth_date,
-            gender,
-            marketing_opt_in,
-            updated_by: userId
-        };
-
-        const setValues = Object.entries(updateFields)
-            .filter(([_, value]) => value !== undefined && value !== null)
-            .map(([key]) => `${key} = ?`);
-
-        const userValues = Object.entries(updateFields)
-            .filter(([_, value]) => value !== undefined && value !== null)
-            .map(([_, value]) => value);
-
-        if (setValues.length === 0) {
-            return next(createError(400, "Nenhum campo válido fornecido para atualização."));
-        }
-
-        userValues.push(id);
-
-        const updateQuery = `
-            UPDATE users SET 
-            ${setValues.join(", ")}
-            WHERE id = ?
-        `;
-
-        db.query(updateQuery, userValues, (err: QueryError | null, result: any) => {
-            if (err) {
-                console.error("Erro ao atualizar usuário:", err.message);
-                return next(createError(500, "Erro ao atualizar usuário"));
-            }
-
-            if (result.affectedRows === 0) {
-                return next(createError(404, "Usuário não encontrado"));
-            }
-
-            console.log("Usuário atualizado com sucesso:", id);
-            res.status(200).json({ message: "Usuário atualizado com sucesso", userId: id });
-        });
-    });
-});
-
-
-//editar permissoes do usuario (usando checkAuth e checkRole)
-router.put("/user/role/:id", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const { id } = req.params;
-    const { role } = req.body;
-    const requesterRole = (req as any).user.role;
-    const requesterId = (req as any).user.id;
-
-    const allowedNewRoles = ["admin", "events_owner", "user"];
-    const roleHierarchy: { [key: string]: number } = {
-        "admin": 3,
-        "events_owner": 2,
-        "user": 1
-    };
-
-    // 1. Verificar se o novo role é permitido
-    if (!allowedNewRoles.includes(role)) {
-        return next(createError(400, "cargo inválido. Apenas 'admin', 'events_owner' e 'user' são permitidos."));
-    }
-
-    // 2. Impedir user e events_owner de alterar cargos
-    if (requesterRole === "user" || requesterRole === "events_owner") {
-        return next(createError(403, "Você não tem permissão para alterar cargos."));
-    }
-
-    // 3. Buscar o cargo atual do usuário alvo
-    db.query("SELECT role FROM users WHERE id = ?", [id], (err: QueryError | null, result: any) => {
-        if (err) return next(createError(500, "Erro ao consultar usuário"));
-        if (result.length === 0) return next(createError(404, "Usuário não encontrado"));
-
-        const targetRole = result[0].role;
-
-
-        // 5. Atualiza o cargo
-        const updateQuery = `
-            UPDATE users SET 
-            role = ?, 
-            updated_by = ?
-            WHERE id = ?
-        `;
-
-        db.query(updateQuery, [role, requesterId, id], (err: QueryError | null, result: any) => {
-            if (err) return next(createError(500, "Erro ao atualizar role do usuário"));
-            if (result.affectedRows === 0) return next(createError(404, "Usuário não encontrado"));
-
-            console.log(`Role do usuário ${id} atualizado para '${role}' por ${requesterRole} (${requesterId})`);
-            res.status(200).json({ message: "Role do usuário atualizado com sucesso", userId: id });
-        });
-    });
-});
-
-//apagar conta
-router.delete("/user/delete/:id", checkAuth, checkRole(["admin", "events_owner", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const { id } = req.params;
-    const requesterRole = (req as any).user.role;
-    const requesterId = (req as any).user.id;
-
-    const roleHierarchy: { [key: string]: number } = {
-        "admin": 3,
-        "events_owner": 2,
-        "user": 1
-    };
-
-    // Busca o role do usuário que será deletado
-    db.query("SELECT role FROM users WHERE id = ?", [id], (err: QueryError | null, result: any[]) => {
-        if (err) return next(createError(500, "Erro ao buscar usuário"));
-        if (result.length === 0) return next(createError(404, "Usuário não encontrado"));
-
-        const targetRole = result[0].role;
-
-        // Verificações de permissão
-        if (requesterRole === "user" && requesterId != id) {
-            return next(createError(403, "Você só pode deletar a própria conta."));
-        }
-
-        if (requesterRole === "events_owner" && requesterId != id) {
-            return next(createError(403, "Você só pode deletar a própria conta."));
-        }
-
-        // Admin pode deletar qualquer um
-        // Executar a exclusão
-        db.query("DELETE FROM users WHERE id = ?", [id], (err: QueryError | null, result: any) => {
-            if (err) return next(createError(500, "Erro ao deletar usuário"));
-
-            if (result.affectedRows === 0) {
-                return next(createError(404, "Usuário não encontrado ou já deletado"));
-            }
-
-            console.log(`Usuário com ID ${id} deletado por ${requesterRole} (${requesterId})`);
-            res.status(200).json({ message: "Usuário deletado com sucesso", userId: id });
-        });
-    });
-});
-
-
-
 //login melhorado com protecao de força bruta
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutos
@@ -405,11 +125,289 @@ router.post("/login", loginLimiter, async (req: Request, res: Response, next: Ne
 });
 
 // Logout
-router.get("/logout", (req: Request, res: Response) => {
+router.get("/logout", (req: Request, res: Response, next: NextFunction) => {
     req.session.destroy((err) => {
-        if (err) return res.status(500).json({ error: "Erro ao fazer logout" });
+        if (err) return next(createError(500, "Erro ao fazer logout"));
         res.clearCookie("token");
         res.json({ message: "Logout realizado com sucesso" });
+    });
+});
+
+// Registro Completo
+router.post("/newuser", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const {
+        first_name,
+        last_name,
+        email,
+        password
+    } = req.body;
+
+    // Regex e validações
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/;
+
+    const userRole = "user"; // sempre será usuário por padrão
+
+    // Validações
+    if (
+        !first_name || first_name.length < 3 || first_name.length > 50 ||
+        !last_name || last_name.length < 3 || last_name.length > 50 ||
+        !email || !emailRegex.test(email) || email.length < 5 || email.length > 100 ||
+        !password || !passwordRegex.test(password)
+    ) {
+        return next(createError(400, "dados invalidos ou incompletos."));
+    }
+
+    try {
+        // Primeiro, verificar se o email já existe
+        const checkEmailQuery = "SELECT id FROM users WHERE email = ?";
+        db.query(checkEmailQuery, [email], (err: QueryError | null, result: any) => {
+            if (err) {
+                console.error("Error checking email:", err);
+                return next(createError(500, "erro checar se o email e valido."));
+            }
+
+            if (result.length > 0) {
+                // Email already exists, return error 409
+                return next(createError(409, "Não foi possivel criar conta com esse email."));
+            }
+
+            // If email does not exist, continue with user creation
+            const hashedPassword = bcrypt.hashSync(password, 10);
+
+            const query = `
+                INSERT INTO users (
+                    first_name, last_name, email, password, role
+                ) VALUES (?, ?, ?, ?, ?)
+            `;
+
+            const values = [
+                first_name, last_name, email, hashedPassword, userRole
+            ];
+
+            db.query(query, values, (err: QueryError | null) => {
+                if (err) {
+                    console.error("Error registering user:", err);
+                    return next(createError(500, "Error registering user."));
+                }
+
+                // Log message when user is created successfully
+                console.log(`Novo usuario criado: ${first_name} ${last_name} - Email: ${email}`);
+
+                res.status(201).json({ message: "Usuario registrado com sucesso" });
+            });
+        });
+    } catch (error) {
+        console.error("erro ao criar conta:", error);
+        return next(createError(500, "erro ao criar conta."));
+    }
+});
+
+//editar informacoes do usuario
+router.put("/user/:id", checkAuth, checkRole(["admin", "events_owner", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const { id } = req.params;
+    const userId = (req as any).user.id; // Agora 'req.user' contém as informações do usuário decodificadas pelo middleware 'checkAuth'
+    const requesterRole = (req as any).user.role;
+
+    // Busca o usuário alvo
+    db.query("SELECT role FROM users WHERE id = ?", [id], async (err: QueryError | null, result: any[]) => {
+        if (err) return next(createError(500, "Erro ao verificar o cargo do usuário alvo"));
+        if (result.length === 0) return next(createError(404, "Usuário não encontrado"));
+
+        const targetRole = result[0].role;
+
+        // Regras de permissão
+        if (userId != id && requesterRole === "user") {
+            return next(createError(403, "voce so pode editar a própria conta."));
+        }
+
+        if (userId != id && requesterRole === "events_owner") {
+            return next(createError(403, "voce so pode editar a própria conta."));
+        }
+
+        // admin pode tudo – sem bloqueio
+        // Prosseguir com a edição
+        const {
+            first_name, last_name, email, password, address,
+            house_number, neighborhood, postal_code, city,
+            state, country, phone, emergency_contact_phone,
+            emergency_contact_name, birth_date, gender, marketing_opt_in
+        } = req.body;
+
+        if (Object.keys(req.body).length === 0) {
+            return next(createError(400, "Pelo menos um campo precisa ser enviado para a edição"));
+        }
+
+        const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/;
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (
+            first_name && (first_name.length < 3 || first_name.length > 100) ||
+            last_name && (last_name.length < 3 || last_name.length > 100) ||
+            password && !passwordRegex.test(password) ||
+            email && !emailRegex.test(email)
+        ) {
+            return next(createError(400, "Dados inválidos ou incompletos."));
+        }
+
+        const hashedPassword = password ? bcrypt.hashSync(password, 10) : undefined;
+
+        // Proibido alterar esses campos
+        const camposProibidos = ['role', 'created_at', 'updated_at', 'updated_by'];
+        for (const campo of camposProibidos) {
+            if (req.body.hasOwnProperty(campo)) {
+                return next(createError(400, `O campo '${campo}' não pode ser alterado por esta rota.`));
+            }
+        }
+
+        const updateFields: any = {
+            first_name,
+            last_name,
+            password: hashedPassword,
+            email,
+            address,
+            house_number,
+            neighborhood,
+            postal_code,
+            city,
+            state,
+            country,
+            phone,
+            emergency_contact_phone,
+            emergency_contact_name,
+            birth_date,
+            gender,
+            marketing_opt_in,
+            updated_by: userId
+        };
+
+        const setValues = Object.entries(updateFields)
+            .filter(([_, value]) => value !== undefined && value !== null)
+            .map(([key]) => `${key} = ?`);
+
+        const userValues = Object.entries(updateFields)
+            .filter(([_, value]) => value !== undefined && value !== null)
+            .map(([_, value]) => value);
+
+        if (setValues.length === 0) {
+            return next(createError(400, "Nenhum campo válido fornecido para atualização."));
+        }
+
+        userValues.push(id);
+
+        const updateQuery = `
+            UPDATE users SET 
+            ${setValues.join(", ")}
+            WHERE id = ?
+        `;
+
+        db.query(updateQuery, userValues, (err: QueryError | null, result: any) => {
+            if (err) {
+                console.error("Erro ao atualizar usuário:", err.message);
+                return next(createError(500, "Erro ao atualizar usuário"));
+            }
+
+            if (result.affectedRows === 0) {
+                return next(createError(404, "Usuário não encontrado"));
+            }
+
+            console.log("Usuário atualizado com sucesso:", id);
+            res.status(200).json({ message: "Usuário atualizado com sucesso", userId: id });
+        });
+    });
+});
+
+
+//editar permissoes do usuario (usando checkAuth e checkRole)
+router.put("/user/role/:id", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const { id } = req.params;
+    const { role } = req.body;
+    const requesterRole = (req as any).user.role;
+    const requesterId = (req as any).user.id;
+
+    const allowedNewRoles = ["admin", "events_owner", "user"];
+    const roleHierarchy: { [key: string]: number } = {
+        "admin": 3,
+        "events_owner": 2,
+        "user": 1
+    };
+
+    // 1. Verificar se o novo role é permitido
+    if (!allowedNewRoles.includes(role)) {
+        return next(createError(400, "role invalido."));
+    }
+
+    // 2. Impedir user e events_owner de alterar cargos
+    if (requesterRole === "user" || requesterRole === "events_owner") {
+        return next(createError(403, "Você não tem permissão para alterar cargos."));
+    }
+
+    // 3. Buscar o cargo atual do usuário alvo
+    db.query("SELECT role FROM users WHERE id = ?", [id], (err: QueryError | null, result: any) => {
+        if (err) return next(createError(500, "Erro ao consultar usuário"));
+        if (result.length === 0) return next(createError(404, "Usuário não encontrado"));
+
+        const targetRole = result[0].role;
+
+
+        // 5. Atualiza o cargo
+        const updateQuery = `
+            UPDATE users SET 
+            role = ?, 
+            updated_by = ?
+            WHERE id = ?
+        `;
+
+        db.query(updateQuery, [role, requesterId, id], (err: QueryError | null, result: any) => {
+            if (err) return next(createError(500, "Erro ao atualizar role do usuário"));
+            if (result.affectedRows === 0) return next(createError(404, "Usuário não encontrado"));
+
+            console.log(`Role do usuário ${id} atualizado para '${role}' por ${requesterRole} (${requesterId})`);
+            res.status(200).json({ message: "Role do usuário atualizado com sucesso", userId: id });
+        });
+    });
+});
+
+//apagar conta
+router.delete("/user/delete/:id", checkAuth, checkRole(["admin", "events_owner", "user"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const { id } = req.params;
+    const requesterRole = (req as any).user.role;
+    const requesterId = (req as any).user.id;
+
+    const roleHierarchy: { [key: string]: number } = {
+        "admin": 3,
+        "events_owner": 2,
+        "user": 1
+    };
+
+    // Busca o role do usuário que será deletado
+    db.query("SELECT role FROM users WHERE id = ?", [id], (err: QueryError | null, result: any[]) => {
+        if (err) return next(createError(500, "Erro ao buscar usuário"));
+        if (result.length === 0) return next(createError(404, "Usuário não encontrado"));
+
+        const targetRole = result[0].role;
+
+        // Verificações de permissão
+        if (requesterRole === "user" && requesterId != id) {
+            return next(createError(403, "Você só pode deletar a própria conta."));
+        }
+
+        if (requesterRole === "events_owner" && requesterId != id) {
+            return next(createError(403, "Você só pode deletar a própria conta."));
+        }
+
+        // Admin pode deletar qualquer um
+        // Executar a exclusão
+        db.query("DELETE FROM users WHERE id = ?", [id], (err: QueryError | null, result: any) => {
+            if (err) return next(createError(500, "Erro ao deletar usuário"));
+
+            if (result.affectedRows === 0) {
+                return next(createError(404, "Usuário não encontrado ou já deletado"));
+            }
+
+            console.log(`Usuário com ID ${id} deletado por ${requesterRole} (${requesterId})`);
+            res.status(200).json({ message: "Usuário deletado com sucesso", userId: id });
+        });
     });
 });
 
@@ -581,11 +579,6 @@ router.post("/newevent", checkAuth, checkRole(["admin", "events_owner"]),
     }
   );
   
-
-
-
-
-//editar evento
 // Editar evento
 router.put("/events/edit/:id", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const { id } = req.params;
@@ -816,96 +809,100 @@ router.put("/variations/edit/:id", checkAuth, checkRole(["admin", "events_owner"
   
 // Editar tags do evento
 router.put("/tags/edit/:id", checkAuth, checkRole(["admin", "events_owner"]), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const { id } = req.params;  // id do evento
-    const requester = (req as any).user;
-    const requesterRole = requester.role;
-    const requesterId = requester.id;
-  
-    const roleHierarchy: { [key: string]: number } = {
-      "admin": 2,
-      "events_owner": 1,
-      "user": 0
-    };
-  
-    if (roleHierarchy[requesterRole] < 1) {
-      return next(createError(403, "Você não tem permissão para editar tags de eventos."));
-    }
-  
-    if (requesterRole === "events_owner") {
-      try {
-        const ownerId = await getEventOwnerId(id);
-        if (ownerId !== requesterId) {
-          return next(createError(403, "Você só pode editar as tags de seus próprios eventos."));
-        }
-      } catch (err) {
-        return next(createError(500, "Erro ao verificar o proprietário do evento."));
+  const { id } = req.params;  // id do evento
+  const requester = (req as any).user;
+  const requesterRole = requester.role;
+  const requesterId = requester.id;
+
+  const roleHierarchy: { [key: string]: number } = {
+    "admin": 2,
+    "events_owner": 1,
+    "user": 0
+  };
+
+  if (roleHierarchy[requesterRole] < 1) {
+    return next(createError(403, "Você não tem permissão para editar tags de eventos."));
+  }
+
+  if (requesterRole === "events_owner") {
+    try {
+      const ownerId = await getEventOwnerId(id);
+      if (ownerId !== requesterId) {
+        return next(createError(403, "Você só pode editar as tags de seus próprios eventos."));
       }
+    } catch (err) {
+      return next(createError(500, "Erro ao verificar o proprietário do evento."));
     }
-  
-    // Função para editar tags
-    editEventTags();
-  
-    async function getEventOwnerId(eventId: string): Promise<string> {
-      return new Promise((resolve, reject) => {
-        db.query("SELECT owner_event FROM events WHERE id = ?", [eventId], (err, results: any[]) => {
-          if (err) return reject(err);
-          if (results.length === 0) return reject(new Error("Evento não encontrado"));
-          resolve(results[0].owner_event);
-        });
+  }
+
+  // Função para editar tags
+  await editEventTags();
+
+  async function getEventOwnerId(eventId: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+      db.query("SELECT owner_event FROM events WHERE id = ?", [eventId], (err, results: any[]) => {
+        if (err) return reject(err);
+        if (results.length === 0) return reject(new Error("Evento não encontrado"));
+        resolve(results[0].owner_event);
       });
+    });
+  }
+
+  async function editEventTags() {
+    const { tags } = req.body;  // Tags enviadas no corpo da requisição
+
+    if (!tags || tags.length === 0) {
+      return next(createError(400, "Nenhuma tag fornecida para atualização."));
     }
-  
-    // Função para editar as tags
-    async function editEventTags() {
-      const { tags } = req.body;  // Tags enviadas no corpo da requisição
-  
-      if (!tags || tags.length === 0) {
-        return next(createError(400, "Nenhuma tag fornecida para atualização."));
+
+    const updatePromises = tags.map((tag: any) => {
+      const { tagId, newName } = tag;
+
+      if (!tagId || !newName) {
+        return next(createError(400, "O ID e o novo nome da tag são necessários."));
       }
-  
-      const updatePromises = tags.map((tag: any) => {
-        const { tagId, newName } = tag;
-  
-        if (!tagId || !newName) {
-          return next(createError(400, "O ID e o novo nome da tag são necessários."));
-        }
-  
-        // Verifica se a tag existe
-        return new Promise((resolve, reject) => {
-          const tagQuery = 'SELECT id FROM tags WHERE id = ?';
-          db.query(tagQuery, [tagId], (err, results: any[]) => {
+
+      // Verifica se a tag está relacionada ao evento
+      return new Promise((resolve, reject) => {
+        const tagQuery = `
+          SELECT t.id 
+          FROM tags t
+          JOIN events_tags et ON t.id = et.tag_id
+          WHERE t.id = ? AND et.event_id = ?
+        `;
+        db.query(tagQuery, [tagId, id], (err, results: any[]) => {
+          if (err) return reject(err);
+          if (results.length === 0) {
+            return reject(createError(403, `A tag com ID ${tagId} não pertence ao evento ${id}, ou não existe.`));
+          }
+
+          // Atualiza a tag
+          const updateTagQuery = `
+            UPDATE tags
+            SET 
+              name = ?, 
+              updated_at = CURRENT_TIMESTAMP,
+              updated_by = ?
+            WHERE id = ?
+          `;
+          db.query(updateTagQuery, [newName, requesterId, tagId], (err, result: any) => {
             if (err) return reject(err);
-            if (results.length === 0) {
-              return reject(createError(404, `Tag com ID ${tagId} não encontrada.`));
+            if (result.affectedRows === 0) {
+              return reject(createError(404, "Tag não encontrada ou não foi modificada"));
             }
-  
-            // Se a tag existir, realiza a atualização
-            const updateTagQuery = `
-              UPDATE tags
-              SET 
-                name = ?, 
-                updated_at = CURRENT_TIMESTAMP,  -- Atualiza a data de modificação
-                updated_by = ?                   -- Atualiza o ID do usuário que fez a alteração
-              WHERE id = ?
-            `;
-            db.query(updateTagQuery, [newName, requesterId, tagId], (err, result: any) => {
-              if (err) return reject(err);
-              if (result.affectedRows === 0) {
-                return reject(createError(404, "Tag não encontrada ou não foi modificada"));
-              }
-              resolve(result);
-            });
+            resolve(result);
           });
         });
       });
-  
-      try {
-        await Promise.all(updatePromises);  // Espera todas as atualizações serem feitas
-        res.status(200).json({ message: "Tags atualizadas com sucesso!" });
-      } catch (err) {
-        next(err);
-      }
+    });
+
+    try {
+      await Promise.all(updatePromises);  // Espera todas as atualizações serem feitas
+      res.status(200).json({ message: "Tags atualizadas com sucesso!" });
+    } catch (err) {
+      next(err);
     }
+  }
 });
 
 
@@ -1094,8 +1091,6 @@ router.get("/search", (req: Request, res: Response, next: NextFunction) => {
         res.json({ events: formattedEvents, total: formattedEvents.length });
     });
 });
-
-
 
 
 //api de todos os eventos so retorna essencial
