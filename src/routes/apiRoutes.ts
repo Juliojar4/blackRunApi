@@ -1428,7 +1428,69 @@ router.post("/addeventresult", checkAuth, checkRole(["admin", "events_owner"]), 
   });
 });
 
+//rota retorna anunciantes
+router.get("/event/sponsors/:id", (req: Request, res: Response, next: Function) => {
+  const { id } = req.params; // Pega o ID do evento pela URL
 
+  // Query para pegar os patrocinadores do evento específico
+  db.query(`
+      SELECT sponsors 
+      FROM events 
+      WHERE id = ?`, 
+      [id], 
+      (err: QueryError | null, rows: any[]) => {
+          if (err) return next(createError(500, "Erro interno ao buscar patrocinadores"));
+
+          // Se o evento não for encontrado
+          if (rows.length === 0) {
+              return next(createError(404, "Evento não encontrado"));
+          }
+
+          const sponsors = rows[0].sponsors;
+
+          // Se não houver patrocinadores
+          if (!sponsors || sponsors.length === 0) {
+              return res.status(200).json({ sponsors: [] });
+          }
+
+          // Retornar os patrocinadores
+          res.json({ sponsors: sponsors });
+      });
+});
+
+
+//rota retorna os anuncios
+router.get("/event/ads/:id", (req: Request, res: Response, next: Function) => {
+  const { id } = req.params; // Pega o ID do evento pela URL
+
+  // Query para pegar os anúncios do evento específico
+  db.query(`
+      SELECT ads 
+      FROM events 
+      WHERE id = ?`, 
+      [id], 
+      (err: QueryError | null, rows: any[]) => {
+          if (err) return next(createError(500, "Erro interno ao buscar anúncios"));
+
+          // Se o evento não for encontrado
+          if (rows.length === 0) {
+              return next(createError(404, "Evento não encontrado"));
+          }
+
+          const ads = rows[0].ads;
+
+          // Se não houver anúncios
+          if (!ads || Object.keys(ads).length === 0) {
+              return res.status(200).json({ ads: {} });
+          }
+
+          // Retornar os anúncios
+          res.json({ ads: ads });
+      });
+});
+
+
+//rota recuperar senha
 
 
 // //api contato whatsapp que armazena no banco de dados
