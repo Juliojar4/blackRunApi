@@ -22,597 +22,57 @@ const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const nodemailer_1 = __importDefault(require("nodemailer"));
 const express_validator_1 = require("express-validator");
 //middlewares
-const checkAuth_1 = require("./../middlewares/checkAuth");
-const checkRole_1 = require("./../middlewares/checkRole");
+const checkAuth_1 = require("../middlewares/checkAuth");
+const checkRole_1 = require("../middlewares/checkRole");
 //helpers
-const dateUtils_1 = require("./../helpers/dateUtils");
+const dateUtils_1 = require("../helpers/dateUtils");
+//importar rotas 
+const _1login_1 = __importDefault(require("./1login"));
+const _2logout_1 = __importDefault(require("./2logout"));
+const _3newuser_1 = __importDefault(require("./3newuser"));
+const _4useredit_1 = __importDefault(require("./4useredit"));
+const _5userrole_1 = __importDefault(require("./5userrole"));
+const _6userdelete_1 = __importDefault(require("./6userdelete"));
+const _7newevent_1 = __importDefault(require("./7newevent"));
 dotenv_1.default.config();
 const router = express_1.default.Router();
 const JWT_SECRET = process.env.JWT_SECRET || "blackrun";
-//sanetizar
+// Usando as rotas
+router.use('/', _1login_1.default);
+router.use('/', _2logout_1.default);
+router.use('/', _3newuser_1.default);
+router.use('/', _4useredit_1.default);
+router.use('/', _5userrole_1.default);
+router.use('/', _6userdelete_1.default);
+router.use('/', _7newevent_1.default);
 // Middleware de validação e sanitização
-const loginValidation = [
-    (0, express_validator_1.body)('email')
-        .trim()
-        .isEmail().withMessage('Email inválido')
-        .normalizeEmail(),
-    (0, express_validator_1.body)('password')
-        .trim()
-        .isLength({ min: 8 }).withMessage('Senha muito curta'),
-    (0, express_validator_1.body)('deviceType')
+const editVariationsValidation = [
+    (0, express_validator_1.body)('variations')
+        .isArray({ min: 1 })
+        .withMessage('É necessário fornecer pelo menos uma variação.'),
+    // Valida cada item do array de variações
+    (0, express_validator_1.body)('variations.*.id')
+        .notEmpty().withMessage('O ID da variação é obrigatório.')
+        .isNumeric().withMessage('O ID da variação deve ser numérico.'),
+    (0, express_validator_1.body)('variations.*.title')
         .optional()
         .trim()
-        .isIn(['web_login', 'mobile_login']).withMessage('Tipo de dispositivo inválido')
+        .matches(/^[a-zA-Z0-9\s]*$/).withMessage('O título deve conter apenas letras, números e espaços.'),
+    (0, express_validator_1.body)('variations.*.route_description')
+        .optional()
+        .trim()
+        .matches(/^[a-zA-Z0-9\s]*$/).withMessage('A descrição deve conter apenas letras, números e espaços.'),
+    (0, express_validator_1.body)('variations.*.price')
+        .optional()
+        .isFloat({ gt: 0 }).withMessage('O preço deve ser um número positivo.'),
+    (0, express_validator_1.body)('variations.*.official_photo')
+        .optional()
+        .isString().withMessage('A URL da foto oficial deve ser uma string.'),
+    (0, express_validator_1.body)('variations.*.tickets_available')
+        .optional()
+        .isInt({ min: 0 }).withMessage('Ingressos disponíveis devem ser um número inteiro igual ou maior que zero.')
 ];
-// Rotas
-router.get("/", (req, res) => {
-    const userName = req.session.userName || null; // Primeiro nome
-    const userLastName = req.session.userLastName || null; // Sobrenome
-    res.json({
-        title: "Blackrun",
-        userName,
-        userLastName // Retorna o sobrenome
-    });
-});
-// Rate limiter
-const loginLimiter = (0, express_rate_limit_1.default)({
-    windowMs: 15 * 60 * 1000,
-    max: 5,
-    standardHeaders: true,
-    legacyHeaders: false,
-    handler: (req, res, next, options) => {
-        return res.status(options.statusCode).json({
-            status: options.statusCode,
-            error: "Too Many Requests",
-            message: "Muitas tentativas de login. Tente novamente em 15 minutos."
-        });
-    }
-});
-// Rota de login
-router.post("/login", loginLimiter, loginValidation, (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    // Verifica erros de validação
-    const errors = (0, express_validator_1.validationResult)(req);
-    if (!errors.isEmpty()) {
-        return next((0, http_errors_1.default)(400, { errors: errors.array() }));
-    }
-    const { email, password, deviceType } = req.body;
-    try {
-        const query = "SELECT * FROM users WHERE email = ?";
-        const [results] = yield db_1.default.promise().query(query, [email]);
-        if (results.length === 0) {
-            return next((0, http_errors_1.default)(401, "Verifique seus dados"));
-        }
-        const user = results[0];
-        if (!user.password) {
-            return next((0, http_errors_1.default)(401, "Senha não encontrada"));
-        }
-        const match = yield bcrypt_1.default.compare(password, user.password);
-        if (!match) {
-            return next((0, http_errors_1.default)(401, "Senha incorreta"));
-        }
-        const tokenType = deviceType === 'mobile_login' ? 'mobile_login' : 'web_login';
-        const expiresIn = tokenType === 'mobile_login' ? '365d' : '90d';
-        const token = jsonwebtoken_1.default.sign({
-            id: user.id,
-            name: user.first_name,
-            role: user.role,
-            type: tokenType
-        }, JWT_SECRET, { expiresIn });
-        req.session.userId = user.id;
-        req.session.userName = user.first_name;
-        req.session.userLastName = user.last_name;
-        if (tokenType === 'web_login') {
-            res.cookie("token", token, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite: 'strict',
-                maxAge: 90 * 24 * 60 * 60 * 1000 // 90 dias
-            });
-        }
-        res.json({
-            message: "Login realizado com sucesso",
-            token,
-            user: {
-                id: user.id,
-                name: user.first_name,
-                last_name: user.last_name,
-                role: user.role
-            }
-        });
-    }
-    catch (error) {
-        if (error.status)
-            return next(error);
-        console.error(error);
-        return next((0, http_errors_1.default)(500, "Erro interno ao fazer login"));
-    }
-}));
-router.get("/logout", (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    try {
-        // Limpa o cookie de login
-        res.clearCookie("token", {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: 'strict'
-        });
-        // Limpa a sessão do servidor
-        req.session.destroy((err) => {
-            if (err) {
-                return next((0, http_errors_1.default)(500, "Erro ao finalizar a sessão"));
-            }
-            res.json({ message: "Logout realizado com sucesso" });
-        });
-    }
-    catch (err) {
-        console.error(err);
-        return next((0, http_errors_1.default)(500, "Erro interno ao fazer logout"));
-    }
-}));
-// Registro Completo
-router.post("/newuser", (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    const { first_name, last_name, email, password } = req.body;
-    // Regex e validações
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    // Regex para senha com 8 caracteres, 1 letra minúscula, 1 letra maiúscula, 1 número, 1 símbolo
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>])[a-zA-Z\d!@#$%^&*(),.?":{}|<>]{8,}$/;
-    const userRole = "user"; // sempre será usuário por padrão
-    // Validações
-    if (!first_name || first_name.length < 3 || first_name.length > 50 ||
-        !last_name || last_name.length < 3 || last_name.length > 50 ||
-        !email || !emailRegex.test(email) || email.length < 5 || email.length > 100 ||
-        !password || !passwordRegex.test(password)) {
-        // Verificar se o problema é com a senha
-        if (!password) {
-            return next((0, http_errors_1.default)(400, "A senha é obrigatória."));
-        }
-        if (password.length < 8) {
-            return next((0, http_errors_1.default)(400, "A senha deve ter pelo menos 8 caracteres."));
-        }
-        if (!/[a-z]/.test(password)) {
-            return next((0, http_errors_1.default)(400, "A senha deve conter pelo menos uma letra minúscula."));
-        }
-        if (!/[A-Z]/.test(password)) {
-            return next((0, http_errors_1.default)(400, "A senha deve conter pelo menos uma letra maiúscula."));
-        }
-        if (!/\d/.test(password)) {
-            return next((0, http_errors_1.default)(400, "A senha deve conter pelo menos um número."));
-        }
-        if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
-            return next((0, http_errors_1.default)(400, "A senha deve conter pelo menos um símbolo especial."));
-        }
-        return next((0, http_errors_1.default)(400, "Dados inválidos ou incompletos."));
-    }
-    try {
-        // Primeiro, verificar se o email já existe
-        const checkEmailQuery = "SELECT id FROM users WHERE email = ?";
-        db_1.default.query(checkEmailQuery, [email], (err, result) => {
-            if (err) {
-                console.error("Error checking email:", err);
-                return next((0, http_errors_1.default)(500, "Erro ao verificar se o email é válido."));
-            }
-            if (result.length > 0) {
-                // Email já existe, retorna erro 409
-                return next((0, http_errors_1.default)(409, "Não foi possível criar conta com esse email."));
-            }
-            // Se o email não existe, continua com a criação do usuário
-            const hashedPassword = bcrypt_1.default.hashSync(password, 10);
-            const query = `
-              INSERT INTO users (
-                  first_name, last_name, email, password, role
-              ) VALUES (?, ?, ?, ?, ?)
-          `;
-            const values = [
-                first_name, last_name, email, hashedPassword, userRole
-            ];
-            db_1.default.query(query, values, (err) => {
-                if (err) {
-                    console.error("Error registering user:", err);
-                    return next((0, http_errors_1.default)(500, "Erro ao registrar usuário."));
-                }
-                // Log de sucesso
-                console.log(`Novo usuário criado: ${first_name} ${last_name} - Email: ${email}`);
-                res.status(201).json({ message: "Usuário registrado com sucesso!" });
-            });
-        });
-    }
-    catch (error) {
-        console.error("Erro ao criar conta:", error);
-        return next((0, http_errors_1.default)(500, "Erro ao criar conta."));
-    }
-}));
-//editar informacoes do usuario
-router.put("/user/:id", checkAuth_1.checkAuth, (0, checkRole_1.checkRole)(["admin", "events_owner", "user"]), (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    const { id } = req.params;
-    const userId = req.user.id; // Agora 'req.user' contém as informações do usuário decodificadas pelo middleware 'checkAuth'
-    const requesterRole = req.user.role;
-    // Busca o usuário alvo
-    db_1.default.query("SELECT role FROM users WHERE id = ?", [id], (err, result) => __awaiter(void 0, void 0, void 0, function* () {
-        if (err)
-            return next((0, http_errors_1.default)(500, "Erro ao verificar o cargo do usuário alvo"));
-        if (result.length === 0)
-            return next((0, http_errors_1.default)(404, "Usuário não encontrado"));
-        const targetRole = result[0].role;
-        // Regras de permissão
-        if (userId != id && requesterRole === "user") {
-            return next((0, http_errors_1.default)(403, "voce so pode editar a própria conta."));
-        }
-        if (userId != id && requesterRole === "events_owner") {
-            return next((0, http_errors_1.default)(403, "voce so pode editar a própria conta."));
-        }
-        // admin pode tudo – sem bloqueio
-        // Prosseguir com a edição
-        const { first_name, last_name, email, password, address, house_number, neighborhood, postal_code, city, state, country, phone, emergency_contact_phone, emergency_contact_name, birth_date, gender, marketing_opt_in } = req.body;
-        if (Object.keys(req.body).length === 0) {
-            return next((0, http_errors_1.default)(400, "Pelo menos um campo precisa ser enviado para a edição"));
-        }
-        const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/;
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (first_name && (first_name.length < 3 || first_name.length > 100) ||
-            last_name && (last_name.length < 3 || last_name.length > 100) ||
-            password && !passwordRegex.test(password) ||
-            email && !emailRegex.test(email)) {
-            return next((0, http_errors_1.default)(400, "Dados inválidos ou incompletos."));
-        }
-        const hashedPassword = password ? bcrypt_1.default.hashSync(password, 10) : undefined;
-        // Proibido alterar esses campos
-        const camposProibidos = ['role', 'created_at', 'updated_at', 'updated_by'];
-        for (const campo of camposProibidos) {
-            if (req.body.hasOwnProperty(campo)) {
-                return next((0, http_errors_1.default)(400, `O campo '${campo}' não pode ser alterado por esta rota.`));
-            }
-        }
-        const updateFields = {
-            first_name,
-            last_name,
-            password: hashedPassword,
-            email,
-            address,
-            house_number,
-            neighborhood,
-            postal_code,
-            city,
-            state,
-            country,
-            phone,
-            emergency_contact_phone,
-            emergency_contact_name,
-            birth_date,
-            gender,
-            marketing_opt_in,
-            updated_by: userId
-        };
-        const setValues = Object.entries(updateFields)
-            .filter(([_, value]) => value !== undefined && value !== null)
-            .map(([key]) => `${key} = ?`);
-        const userValues = Object.entries(updateFields)
-            .filter(([_, value]) => value !== undefined && value !== null)
-            .map(([_, value]) => value);
-        if (setValues.length === 0) {
-            return next((0, http_errors_1.default)(400, "Nenhum campo válido fornecido para atualização."));
-        }
-        userValues.push(id);
-        const updateQuery = `
-            UPDATE users SET 
-            ${setValues.join(", ")}
-            WHERE id = ?
-        `;
-        db_1.default.query(updateQuery, userValues, (err, result) => {
-            if (err) {
-                console.error("Erro ao atualizar usuário:", err.message);
-                return next((0, http_errors_1.default)(500, "Erro ao atualizar usuário"));
-            }
-            if (result.affectedRows === 0) {
-                return next((0, http_errors_1.default)(404, "Usuário não encontrado"));
-            }
-            console.log("Usuário atualizado com sucesso:", id);
-            res.status(200).json({ message: "Usuário atualizado com sucesso", userId: id });
-        });
-    }));
-}));
-//editar permissoes do usuario (usando checkAuth e checkRole)
-router.put("/user/role/:id", checkAuth_1.checkAuth, (0, checkRole_1.checkRole)(["admin", "events_owner"]), (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    const { id } = req.params;
-    const { role } = req.body;
-    const requesterRole = req.user.role;
-    const requesterId = req.user.id;
-    const allowedNewRoles = ["admin", "events_owner", "user"];
-    const roleHierarchy = {
-        "admin": 3,
-        "events_owner": 2,
-        "user": 1
-    };
-    // 1. Verificar se o novo role é permitido
-    if (!allowedNewRoles.includes(role)) {
-        return next((0, http_errors_1.default)(400, "role invalido."));
-    }
-    // 2. Impedir user e events_owner de alterar cargos
-    if (requesterRole === "user" || requesterRole === "events_owner") {
-        return next((0, http_errors_1.default)(403, "Você não tem permissão para alterar cargos."));
-    }
-    // 3. Buscar o cargo atual do usuário alvo
-    db_1.default.query("SELECT role FROM users WHERE id = ?", [id], (err, result) => {
-        if (err)
-            return next((0, http_errors_1.default)(500, "Erro ao consultar usuário"));
-        if (result.length === 0)
-            return next((0, http_errors_1.default)(404, "Usuário não encontrado"));
-        const targetRole = result[0].role;
-        // 5. Atualiza o cargo
-        const updateQuery = `
-            UPDATE users SET 
-            role = ?, 
-            updated_by = ?
-            WHERE id = ?
-        `;
-        db_1.default.query(updateQuery, [role, requesterId, id], (err, result) => {
-            if (err)
-                return next((0, http_errors_1.default)(500, "Erro ao atualizar role do usuário"));
-            if (result.affectedRows === 0)
-                return next((0, http_errors_1.default)(404, "Usuário não encontrado"));
-            console.log(`Role do usuário ${id} atualizado para '${role}' por ${requesterRole} (${requesterId})`);
-            res.status(200).json({ message: "Role do usuário atualizado com sucesso", userId: id });
-        });
-    });
-}));
-//apagar conta
-router.delete("/user/delete/:id", checkAuth_1.checkAuth, (0, checkRole_1.checkRole)(["admin", "events_owner", "user"]), (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    const { id } = req.params;
-    const requesterRole = req.user.role;
-    const requesterId = req.user.id;
-    const roleHierarchy = {
-        "admin": 3,
-        "events_owner": 2,
-        "user": 1
-    };
-    // Busca o role do usuário que será deletado
-    db_1.default.query("SELECT role FROM users WHERE id = ?", [id], (err, result) => {
-        if (err)
-            return next((0, http_errors_1.default)(500, "Erro ao buscar usuário"));
-        if (result.length === 0)
-            return next((0, http_errors_1.default)(404, "Usuário não encontrado"));
-        const targetRole = result[0].role;
-        // Verificações de permissão
-        if (requesterRole === "user" && requesterId != id) {
-            return next((0, http_errors_1.default)(403, "Você só pode deletar a própria conta."));
-        }
-        if (requesterRole === "events_owner" && requesterId != id) {
-            return next((0, http_errors_1.default)(403, "Você só pode deletar a própria conta."));
-        }
-        // Admin pode deletar qualquer um
-        // Executar a exclusão
-        db_1.default.query("DELETE FROM users WHERE id = ?", [id], (err, result) => {
-            if (err)
-                return next((0, http_errors_1.default)(500, "Erro ao deletar usuário"));
-            if (result.affectedRows === 0) {
-                return next((0, http_errors_1.default)(404, "Usuário não encontrado ou já deletado"));
-            }
-            console.log(`Usuário com ID ${id} deletado por ${requesterRole} (${requesterId})`);
-            res.status(200).json({ message: "Usuário deletado com sucesso", userId: id });
-        });
-    });
-}));
-//novo evento
-router.post("/newevent", checkAuth_1.checkAuth, (0, checkRole_1.checkRole)(["admin", "events_owner"]), (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    const { title, description, highlight_image, eventstart_datetime, eventend_datetime, opening_datetime, closing_datetime, location_name, address, address_number, address_neighborhood, city, state, country, organizer_name, organizer_site, organizer_phone, general_info, official_photos, rules, general_notice, important_notice, hide_price, status, visibility, sponsors, ads, results, variations, tags, maximum_capacity // <- novo campo
-     } = req.body;
-    console.log("Dados recebidos:", req.body);
-    if (!title || !eventstart_datetime || !eventend_datetime || !variations || variations.length === 0) {
-        return next((0, http_errors_1.default)(400, "Preencha os campos obrigatórios: título, datas e ao menos uma variacao do evento."));
-    }
-    const userId = req.user.id;
-    const eventQuery = `
-        INSERT INTO events (
-          title, description, highlight_image,
-          eventstart_datetime, eventend_datetime, 
-          opening_datetime, closing_datetime,
-          location_name,
-          address, address_number, address_neighborhood,
-          city, state, country,
-          organizer_name, organizer_site, organizer_phone,
-          general_info, official_photos, rules,
-          general_notice, important_notice,
-          hide_price, status, visibility,
-          sponsors, ads, results,
-          maximum_capacity,
-          owner_event, updated_by,
-          created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
-      `;
-    const eventValues = [
-        title,
-        description || "",
-        highlight_image || null,
-        eventstart_datetime,
-        eventend_datetime,
-        opening_datetime || null,
-        closing_datetime || null,
-        location_name || "",
-        address || "",
-        address_number || "",
-        address_neighborhood || "",
-        city || "",
-        state || "",
-        country || "",
-        organizer_name || "",
-        organizer_site || "",
-        organizer_phone || "",
-        general_info || "",
-        JSON.stringify(official_photos || []),
-        rules || "",
-        general_notice || "",
-        important_notice || "",
-        hide_price ? 1 : 0,
-        status || "rascunho",
-        visibility || "publico",
-        JSON.stringify(sponsors || []),
-        JSON.stringify(ads || {}),
-        JSON.stringify(results || {}),
-        maximum_capacity || null,
-        userId,
-        userId
-    ];
-    try {
-        db_1.default.query(eventQuery, eventValues, (err, result) => {
-            if (err) {
-                console.error("Erro ao inserir evento:", err.message);
-                return next((0, http_errors_1.default)(500, "Erro ao inserir evento: " + err.message));
-            }
-            const eventId = result.insertId;
-            console.log("Evento inserido com ID:", eventId);
-            // Inserção de variações
-            if (variations.length > 0) {
-                variations.forEach((variation, index) => {
-                    const { title, price, route_description, official_photo, tickets_available } = variation;
-                    const modQuery = `
-                INSERT INTO variations (event_id, title, price, route_description, official_photo, tickets_available)
-                VALUES (?, ?, ?, ?, ?, ?)
-              `;
-                    const modValues = [
-                        eventId,
-                        title,
-                        price,
-                        route_description || "",
-                        official_photo || "",
-                        tickets_available || null
-                    ];
-                    db_1.default.query(modQuery, modValues, (err) => {
-                        if (err) {
-                            console.error(`Variação ${index + 1} (${title}) falhou:`, err.message);
-                        }
-                        else {
-                            console.log(`Variação ${index + 1} inserida: ${title}`);
-                        }
-                    });
-                });
-            }
-            // Inserção de tags
-            if (tags && tags.length > 0) {
-                tags.forEach((tag) => {
-                    db_1.default.query(`INSERT IGNORE INTO tags (name) VALUES (?)`, [tag], (err, tagResult) => {
-                        if (err) {
-                            console.error(`Erro ao criar tag "${tag}":`, err.message);
-                        }
-                        else {
-                            const tagId = tagResult.insertId;
-                            if (tagId) {
-                                db_1.default.query(`INSERT INTO events_tags (event_id, tag_id) VALUES (?, ?)`, [eventId, tagId]);
-                            }
-                            else {
-                                db_1.default.query(`SELECT id FROM tags WHERE name = ?`, [tag], (err, rows) => {
-                                    if (!err && rows.length > 0) {
-                                        const existingTagId = rows[0].id;
-                                        db_1.default.query(`INSERT INTO events_tags (event_id, tag_id) VALUES (?, ?)`, [eventId, existingTagId]);
-                                    }
-                                });
-                            }
-                        }
-                    });
-                });
-            }
-            res.status(201).json({ message: "Evento cadastrado com sucesso", eventId, userId });
-        });
-    }
-    catch (error) {
-        console.error("Erro inesperado:", error.message);
-        return next((0, http_errors_1.default)(500, "Erro inesperado ao cadastrar evento"));
-    }
-}));
-// Editar evento
-router.put("/events/edit/:id", checkAuth_1.checkAuth, (0, checkRole_1.checkRole)(["admin", "events_owner"]), (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    const { id } = req.params;
-    const requester = req.user;
-    const requesterRole = requester.role;
-    const requesterId = requester.id;
-    const roleHierarchy = {
-        "admin": 2,
-        "events_owner": 1,
-        "user": 0
-    };
-    if (roleHierarchy[requesterRole] < 1) {
-        return next((0, http_errors_1.default)(403, "Você não tem permissão para editar eventos."));
-    }
-    if (requesterRole === "events_owner") {
-        try {
-            const ownerId = yield getEventOwnerId(id);
-            if (ownerId != requesterId) {
-                return next((0, http_errors_1.default)(403, "Você só pode editar seus próprios eventos."));
-            }
-        }
-        catch (err) {
-            return next((0, http_errors_1.default)(500, "Erro ao verificar o proprietário do evento."));
-        }
-    }
-    editEvent();
-    function getEventOwnerId(eventId) {
-        return __awaiter(this, void 0, void 0, function* () {
-            return new Promise((resolve, reject) => {
-                db_1.default.query("SELECT owner_event FROM events WHERE id = ?", [eventId], (err, results) => {
-                    if (err)
-                        return reject(err);
-                    if (results.length === 0)
-                        return reject(new Error("Evento não encontrado"));
-                    resolve(results[0].owner_event);
-                });
-            });
-        });
-    }
-    function editEvent() {
-        const convertToDatabaseFormat = (date) => {
-            const dateObj = new Date(date);
-            if (isNaN(dateObj.getTime()))
-                throw new Error("Data inválida");
-            return dateObj.toISOString().slice(0, 19).replace('T', ' ');
-        };
-        const { title, description, highlight_image, eventstart_datetime, eventend_datetime, opening_datetime, closing_datetime, location_name, address, address_number, address_neighborhood, city, state, country, organizer_name, organizer_site, organizer_phone, general_info, official_photos, rules, general_notice, important_notice, hide_price, status, visibility, sponsors, ads, results, maximum_capacity // <- campo novo
-         } = req.body;
-        const restrictedFields = ["owner_event", "create_at", "update_at"];
-        const updateFields = {
-            title, description, highlight_image,
-            eventstart_datetime: eventstart_datetime ? convertToDatabaseFormat(eventstart_datetime) : undefined,
-            eventend_datetime: eventend_datetime ? convertToDatabaseFormat(eventend_datetime) : undefined,
-            opening_datetime: opening_datetime ? convertToDatabaseFormat(opening_datetime) : undefined,
-            closing_datetime: closing_datetime ? convertToDatabaseFormat(closing_datetime) : undefined,
-            location_name, address, address_number, address_neighborhood,
-            city, state, country,
-            organizer_name, organizer_site, organizer_phone,
-            general_info, official_photos: JSON.stringify(official_photos || []),
-            rules, general_notice, important_notice,
-            hide_price: hide_price ? 1 : 0,
-            status, visibility,
-            sponsors: JSON.stringify(sponsors || []),
-            ads: JSON.stringify(ads || {}),
-            results: JSON.stringify(results || {}),
-            maximum_capacity: maximum_capacity || null,
-            updated_by: requesterId
-        };
-        for (const key of restrictedFields)
-            delete updateFields[key];
-        const validFields = Object.entries(updateFields).filter(([_, value]) => value !== undefined && value !== null);
-        if (validFields.length === 0) {
-            return next((0, http_errors_1.default)(400, "Nenhum campo válido fornecido para atualização."));
-        }
-        const setValues = validFields.map(([key]) => `${key} = ?`);
-        const eventValues = validFields.map(([_, value]) => value);
-        eventValues.push(id);
-        const updateQuery = `
-        UPDATE events SET 
-        ${setValues.join(", ")}
-        WHERE id = ?
-      `;
-        db_1.default.query(updateQuery, eventValues, (err, result) => {
-            if (err) {
-                console.error("Erro ao atualizar evento:", (err === null || err === void 0 ? void 0 : err.message) || err);
-                return next((0, http_errors_1.default)(500, "Erro ao atualizar evento"));
-            }
-            if (result.affectedRows === 0) {
-                return next((0, http_errors_1.default)(404, "Evento não encontrado"));
-            }
-            console.log("Evento atualizado com ID:", id);
-            res.status(200).json({ message: "Evento atualizado com sucesso", eventId: id, userId: requesterId });
-        });
-    }
-}));
-// Editar variações do evento
-router.put("/variations/edit/:id", checkAuth_1.checkAuth, (0, checkRole_1.checkRole)(["admin", "events_owner"]), (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+router.put("/variations/edit/:id", checkAuth_1.checkAuth, (0, checkRole_1.checkRole)(["admin", "events_owner"]), editVariationsValidation, (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     const { id } = req.params; // id do evento
     const requester = req.user;
     const requesterRole = requester.role;
@@ -672,30 +132,45 @@ router.put("/variations/edit/:id", checkAuth_1.checkAuth, (0, checkRole_1.checkR
                         if (results.length === 0) {
                             return reject((0, http_errors_1.default)(404, `Variação com ID ${variationId} não encontrada para o evento.`));
                         }
-                        // Se a variação existir, realiza a atualização
+                        // Cria a query de atualização com base nos campos fornecidos
+                        let updateFields = [];
+                        let updateValues = [];
+                        // Adiciona os campos que precisam ser atualizados
+                        if (title) {
+                            updateFields.push('title = ?');
+                            updateValues.push(title);
+                        }
+                        if (price !== undefined) {
+                            updateFields.push('price = ?');
+                            updateValues.push(price);
+                        }
+                        if (route_description) {
+                            updateFields.push('route_description = ?');
+                            updateValues.push(route_description);
+                        }
+                        if (official_photo) {
+                            updateFields.push('official_photo = ?');
+                            updateValues.push(official_photo);
+                        }
+                        if (tickets_available !== undefined) {
+                            updateFields.push('tickets_available = ?');
+                            updateValues.push(tickets_available);
+                        }
+                        // Se não houver nenhum campo para atualizar
+                        if (updateFields.length === 0) {
+                            return reject((0, http_errors_1.default)(400, "Nenhum campo foi fornecido para atualização."));
+                        }
+                        // Adiciona os campos fixos de auditoria
+                        updateFields.push('updated_at = CURRENT_TIMESTAMP', 'updated_by = ?');
+                        updateValues.push(requesterId);
+                        // Atualiza a variação
                         const updateVariationQuery = `
-              UPDATE variations
-              SET 
-                title = ?, 
-                price = ?, 
-                route_description = ?, 
-                official_photo = ?, 
-                tickets_available = ?,
-                updated_at = CURRENT_TIMESTAMP,  -- Atualiza a data de modificação
-                updated_by = ?                  -- Atualiza o ID do usuário que fez a alteração
-              WHERE id = ? AND event_id = ?
-            `;
-                        const values = [
-                            title,
-                            price,
-                            route_description || "",
-                            official_photo || "",
-                            tickets_available || null,
-                            requesterId,
-                            variationId,
-                            id
-                        ];
-                        db_1.default.query(updateVariationQuery, values, (err, result) => {
+            UPDATE variations
+            SET ${updateFields.join(', ')}
+            WHERE id = ? AND event_id = ?
+          `;
+                        updateValues.push(variationId, id);
+                        db_1.default.query(updateVariationQuery, updateValues, (err, result) => {
                             if (err)
                                 return reject(err);
                             if (result.affectedRows === 0) {
@@ -716,8 +191,23 @@ router.put("/variations/edit/:id", checkAuth_1.checkAuth, (0, checkRole_1.checkR
         });
     }
 }));
-// Editar tags do evento
-router.put("/tags/edit/:id", checkAuth_1.checkAuth, (0, checkRole_1.checkRole)(["admin", "events_owner"]), (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+// Middleware de validação e sanitização
+const editTagsValidation = [
+    (0, express_validator_1.body)('tags')
+        .isArray({ min: 1 }).withMessage('É necessário fornecer pelo menos uma tag.')
+        .custom((tags) => {
+        // Verifica se cada tag tem os campos necessários e sanitiza o 'newName'
+        tags.forEach(tag => {
+            if (!tag.tagId || !tag.newName) {
+                throw new Error('Cada tag deve ter um "tagId" e um "newName".');
+            }
+            // Sanitiza o "newName" removendo caracteres especiais, mas mantendo os espaços
+            tag.newName = tag.newName.trim().replace(/[^a-zA-Z0-9\s]/g, ''); // Remove caracteres não alfanuméricos, mas mantém os espaços
+        });
+        return true;
+    })
+];
+router.put("/tags/edit/:id", checkAuth_1.checkAuth, (0, checkRole_1.checkRole)(["admin", "events_owner"]), editTagsValidation, (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     const { id } = req.params; // id do evento
     const requester = req.user;
     const requesterRole = requester.role;
@@ -1195,31 +685,61 @@ router.get("/event/:id", (req, res, next) => {
         res.json({ event: formattedEvent });
     });
 });
-//api gera link pro whatsapp
-router.post("/contact", (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    const { name, email, phone, subject, comments } = req.body;
-    // Regex to validate the phone number (you can adjust if needed)
-    const phoneRegex = /^\d{10,11}$/; // Example: phone number in 10 or 11 digits format
-    // Validate required fields and phone format
-    if (!name || name.length < 3 || name.length > 50 ||
-        !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length < 5 || email.length > 100 ||
-        !phone || !phoneRegex.test(phone) ||
-        !subject || subject.length < 3 || subject.length > 100) {
-        return next((0, http_errors_1.default)(400, "Dados invalidos ou incompletos"));
+// Configuração do rate limiter
+const contactRateLimiter = (0, express_rate_limit_1.default)({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    handler: (req, res, next, options) => {
+        return res.status(options.statusCode).json({
+            status: options.statusCode,
+            error: 'Too Many Requests',
+            message: 'Muitas tentativas. Tente novamente em 15 minutos.'
+        });
     }
+});
+const contactValidation = [
+    (0, express_validator_1.body)('name')
+        .trim()
+        .isLength({ min: 3, max: 50 }).withMessage('O nome deve ter entre 3 e 50 caracteres.')
+        .escape(),
+    (0, express_validator_1.body)('email')
+        .trim()
+        .isEmail().withMessage('O e-mail deve ser válido.')
+        .isLength({ min: 5, max: 100 }).withMessage('O e-mail deve ter entre 5 e 100 caracteres.')
+        .escape(),
+    (0, express_validator_1.body)('phone')
+        .trim()
+        .matches(/^\d{10,11}$/).withMessage('O telefone deve conter apenas números e ter entre 10 e 11 dígitos.')
+        .escape(),
+    (0, express_validator_1.body)('subject')
+        .trim()
+        .isLength({ min: 3, max: 100 }).withMessage('O assunto deve ter entre 3 e 100 caracteres.')
+        .escape(),
+    (0, express_validator_1.body)('comments')
+        .optional()
+        .trim()
+        .escape()
+];
+router.post("/contact", contactRateLimiter, contactValidation, (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    // Verifica erros de validação
+    const errors = (0, express_validator_1.validationResult)(req);
+    if (!errors.isEmpty()) {
+        return next((0, http_errors_1.default)(400, { errors: errors.array() }));
+    }
+    const { name, email, phone, subject, comments } = req.body;
     try {
-        // Create a message for the WhatsApp link
         const message = `Name: ${name || ""}
-      Email: ${email || ""}
-      Phone: ${phone}
-      Subject: ${subject || ""}
-      Comments: ${comments || ""}`;
+    Email: ${email || ""}
+    Phone: ${phone}
+    Subject: ${subject || ""}
+    Comments: ${comments || ""}`;
         const encodedMessage = encodeURIComponent(message);
+        // Limpa o telefone (remove qualquer caractere não numérico) e prepara o número para o formato internacional
         const cleanPhone = phone.replace(/\D/g, "");
-        // Add country code for Brazil (55)
         const internationalPhone = `55${cleanPhone}`;
+        // Gera a URL do WhatsApp
         const url = `https://wa.me/${internationalPhone}?text=${encodedMessage}`;
-        // Return the WhatsApp URL without storing in the database
+        // Retorna a URL gerada
         res.status(200).json({ whatsappUrl: url });
     }
     catch (error) {
@@ -1227,13 +747,28 @@ router.post("/contact", (req, res, next) => __awaiter(void 0, void 0, void 0, fu
         return next((0, http_errors_1.default)(500, "Erro ao gerar link de contato"));
     }
 }));
-//adiciona resultados do evento que e um link de um pdf
-router.post("/addeventresult", checkAuth_1.checkAuth, (0, checkRole_1.checkRole)(["admin", "events_owner"]), (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    const { event_id, result_title, pdf_link } = req.body;
-    // Validação básica
-    if (!event_id || !result_title || !pdf_link) {
-        return next((0, http_errors_1.default)(400, "Preencha todos os campos obrigatórios: event_id, result_title e pdf_link."));
+// Middleware de validação e sanitização
+const addEventResultValidation = [
+    (0, express_validator_1.body)('event_id')
+        .trim()
+        .isInt({ min: 1 }).withMessage('O event_id deve ser um número válido.')
+        .escape(),
+    (0, express_validator_1.body)('result_title')
+        .trim()
+        .isLength({ min: 1 }).withMessage('O título do resultado é obrigatório.')
+        .escape(),
+    (0, express_validator_1.body)('pdf_link')
+        .trim()
+        .isURL().withMessage('O link do PDF não é válido.')
+        .escape()
+];
+// Rota para adicionar resultados de evento
+router.post("/addeventresult", checkAuth_1.checkAuth, (0, checkRole_1.checkRole)(["admin", "events_owner"]), addEventResultValidation, (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    const errors = (0, express_validator_1.validationResult)(req);
+    if (!errors.isEmpty()) {
+        return next((0, http_errors_1.default)(400, { errors: errors.array() }));
     }
+    const { event_id, result_title, pdf_link } = req.body;
     const userId = req.user.id; // ID do usuário logado
     const requesterRole = req.user.role; // Papel do usuário logado
     // Verifica se o evento existe
@@ -1325,20 +860,18 @@ router.get("/event/ads/:id", (req, res, next) => {
     });
 });
 // Rota para recuperar a senha que enviamos o link para recuperar senha
+const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1/forgot-password"; // Usa o valor do .env ou o padrão
 const forgotPasswordLimiter = (0, express_rate_limit_1.default)({
     windowMs: 15 * 60 * 1000,
     max: 5,
-    standardHeaders: true,
-    legacyHeaders: false,
-    handler: (req, res) => {
-        res.status(429).json({
-            status: 429,
-            error: "Too Many Requests",
-            message: "Muitas tentativas de recuperação de senha. Tente novamente em 15 minutos.",
+    handler: (req, res, next, options) => {
+        return res.status(options.statusCode).json({
+            status: options.statusCode,
+            error: 'Too Many Requests',
+            message: 'Muitas tentativas. Tente novamente em 15 minutos.'
         });
-    },
+    }
 });
-const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1/forgot-password"; // Usa o valor do .env ou o padrão
 // Middleware de validação e sanitização
 const forgotPasswordValidation = [
     (0, express_validator_1.body)('email')
@@ -1464,129 +997,6 @@ router.post("/reset-password", resetPasswordLimiter, resetPasswordValidation, (r
         return next((0, http_errors_1.default)(500, "Erro interno ao redefinir a senha."));
     }
 }));
-// //api contato whatsapp que armazena no banco de dados
-// router.post("/contact", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-//   const { name, email, phone, subject, comments } = req.body;
-//   // Regex to validate the phone number (you can adjust if needed)
-//   const phoneRegex = /^\d{10,11}$/; // Example: phone number in 10 or 11 digits format
-//   // Validate required fields and phone format
-//   if (!name || name.length < 3 || name.length > 50 ||
-//       !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length < 5 || email.length > 100 ||
-//       !phone || !phoneRegex.test(phone) ||
-//       !subject || subject.length < 3 || subject.length > 100) {
-//       return next(createError(400, "Invalid or incomplete data."));
-//   }
-//   try {
-//       // Check if the phone already exists in the database
-//       const checkPhoneQuery = "SELECT id FROM contacts WHERE phone = ?";
-//       db.query(checkPhoneQuery, [phone], (err: QueryError | null, result: any) => {
-//           if (err) {
-//               console.error("Error checking phone:", err);
-//               return next(createError(500, "Error checking if the phone is already registered."));
-//           }
-//           if (result.length > 0) {
-//               // Phone already exists, return error 409 (Conflict)
-//               return next(createError(409, "A contact with this phone number already exists."));
-//           }
-//           // If the phone doesn't exist, proceed with registering the contact
-//           const message = `Name: ${name || ""}
-// Email: ${email || ""}
-// Phone: ${phone}
-// Subject: ${subject || ""}
-// Comments: ${comments || ""}`;
-//           const encodedMessage = encodeURIComponent(message);
-//           const cleanPhone = phone.replace(/\D/g, "");
-//           const url = `https://wa.me/${cleanPhone}?text=${encodedMessage}`;
-//           // Insert the contact into the database
-//           const query = `
-//               INSERT INTO contacts (name, email, phone, subject, comments)
-//               VALUES (?, ?, ?, ?, ?)
-//           `;
-//           const values = [name, email, phone, subject, comments];
-//           db.query(query, values, (err: QueryError | null) => {
-//               if (err) {
-//                   console.error("Error registering the contact:", err);
-//                   return next(createError(500, "Error registering the contact."));
-//               }
-//               // Success message
-//               console.log(`New contact registered: ${name} - Phone: ${phone}`);
-//               // Return the WhatsApp URL
-//               res.status(201).json({ whatsappUrl: url });
-//           });
-//       });
-//   } catch (error) {
-//       console.error("Error creating the contact:", error);
-//       return next(createError(500, "Error creating the contact."));
-//   }
-// });
-// Buscar simples
-// router.get("/search", (req: Request, res: Response) => {
-//     const search = (req.query.search as string) || "itapetininga";
-//     db.query("SELECT * FROM places WHERE city LIKE ?", [`%${search}%`], (err: QueryError | null, rows: any[]) => {
-//         if (err) return res.status(500).json({ error: "Erro ao buscar dados." });
-//         const total = rows.length;
-//         res.json({ places: rows, total });
-//     });
-// });
-// Login sem verificaco de força bruta
-// router.post("/login", async (req: Request, res: Response, next: NextFunction) => {
-//     const { email, password } = req.body;
-//     try {
-//         // Verifica se o email e senha foram fornecidos
-//         if (!email || !password) {
-//             return next(createError(400, "Email e senha são obrigatórios"));
-//         }
-//         // Consulta ao banco de dados para verificar o usuário
-//         const query = "SELECT * FROM users WHERE email = ?";
-//         const [results]: any[] = await db.promise().query(query, [email]);
-//         if (results.length === 0) {
-//             return next(createError(401, "Verifique seus dados"));
-//         }
-//         const user = results[0];
-//         // Verificação da senha
-//         const match = await bcrypt.compare(password, user.password);
-//         if (!match) {
-//             return next(createError(401, "Senha incorreta"));
-//         }
-//         // Criação do token JWT
-//         const token = jwt.sign(
-//             {
-//                 id: user.id,
-//                 name: user.first_name,
-//                 role: user.role
-//             },
-//             JWT_SECRET,  // Utilizando a variável do .env
-//             { expiresIn: "1d" }
-//         );
-//         // Configuração da sessão
-//         (req.session as any).userId = user.id;
-//         (req.session as any).userName = user.first_name;
-//         // Configuração do cookie
-//         res.cookie("token", token, {
-//             httpOnly: true,
-//             secure: process.env.NODE_ENV === "production",
-//             maxAge: 24 * 60 * 60 * 1000 // 1 dia
-//         });
-//         // Resposta com sucesso
-//         res.json({
-//             message: "Login realizado com sucesso",
-//             token,
-//             user: {
-//                 id: user.id,
-//                 name: user.first_name,
-//                 role: user.role
-//             }
-//         });
-//     } catch (error: any) {
-//         // Caso o erro seja gerado pelo createError, passa para o next
-//         if (error.status) {
-//             return next(error);
-//         }
-//         // Caso seja um erro inesperado, retorna erro genérico 500
-//         console.error(error); // Log do erro para depuração
-//         return next(createError(500, "Erro interno ao fazer login"));
-//     }
-// });
 // Buscar todos os eventos retorna tudo sem filtro
 // router.get("/eventos", (req: Request, res: Response) => {
 //     db.query("SELECT * FROM events", (err: QueryError | null, rows: any[]) => {

@@ -15,8 +15,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.checkAuth = void 0;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const http_errors_1 = __importDefault(require("http-errors"));
-const bcrypt_1 = __importDefault(require("bcrypt")); // Importa o bcrypt
-const db_1 = __importDefault(require("../database/db")); // ou o caminho correto pro seu banco
 const JWT_SECRET = process.env.JWT_SECRET || "blackrun_jwt_super_seguro";
 function checkAuth(req, res, next) {
     var _a;
@@ -41,19 +39,7 @@ function checkAuth(req, res, next) {
             if (decoded.type !== "web_login" && decoded.type !== "mobile_login") {
                 return next((0, http_errors_1.default)(403, "Tipo de token inválido"));
             }
-            // Verifica se o token ainda é válido no banco
-            const [results] = yield db_1.default.promise().query("SELECT * FROM tokens WHERE user_id = ? AND type = ?", [decoded.id, decoded.type] // Consultando pelo id do usuário e tipo de token
-            );
-            if (results.length === 0) {
-                return next((0, http_errors_1.default)(401, "Sessão expirada ou inválida"));
-            }
-            const hashedToken = results[0].token; // Obtém o hash do token armazenado no banco
-            // Compara o token enviado com o hash armazenado no banco
-            const match = yield bcrypt_1.default.compare(token, hashedToken); // Verifica se o token corresponde ao hash
-            if (!match) {
-                return next((0, http_errors_1.default)(401, "Sessão expirada ou inválida"));
-            }
-            // Se o token for válido, passa as informações decodificadas para o request
+            // Passa as informações decodificadas para o request
             req.user = decoded;
             next();
         }

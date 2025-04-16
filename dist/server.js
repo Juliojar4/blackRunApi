@@ -15,8 +15,8 @@ const JWT_SECRET = process.env.JWT_SECRET || "blackrun"; // Usando a variável d
 const SESSION_SECRET = process.env.SESSION_SECRET || "blackrun"; // Usando a variável de ambiente ou fallback
 // Importando o middleware de erro global
 const errorHandler_1 = require("./middlewares/errorHandler");
-const htmlRoutes_1 = __importDefault(require("./routes/htmlRoutes"));
-const apiRoutes_1 = __importDefault(require("./routes/apiRoutes"));
+// import htmlRoutes from "./routes/htmlRoutes";
+const _0rotas_1 = __importDefault(require("./routes/0rotas"));
 const server = (0, express_1.default)();
 server.use((0, cookie_parser_1.default)());
 server.use((0, express_session_1.default)({
@@ -40,17 +40,17 @@ nunjucks_1.default.configure("src/views", {
     express: server,
     noCache: true
 });
-// Rota base
-server.get("/", (req, res) => {
-    const userName = req.session.userName || null; // Agora a propriedade userName é reconhecida
-    return res.render("index.html", {
-        title: "Blackrun",
-        userName
-    });
-});
+// // Rota base
+// server.get("/", (req: Request, res: Response) => {
+//     const userName = (req.session as any).userName || null; // Agora a propriedade userName é reconhecida
+//     return res.render("index.html", {
+//         title: "Blackrun",
+//         userName
+//     });
+// });
 // Usa os grupos de rotas
-server.use("/", htmlRoutes_1.default);
-server.use("/api", apiRoutes_1.default);
+// server.use("/", htmlRoutes);
+server.use("/api", _0rotas_1.default);
 // Middleware global de erro
 server.use(errorHandler_1.errorHandler);
 // Inicie o servidor
