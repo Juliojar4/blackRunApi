@@ -15,7 +15,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || "blackrun"; // Usando a var
 // Importando o middleware de erro global
 import { errorHandler } from './middlewares/errorHandler';
 
-import htmlRoutes from "./routes/htmlRoutes";
+// import htmlRoutes from "./routes/htmlRoutes";
 import apiRoutes from "./routes/apiRoutes";
 
 const server = express();
@@ -46,17 +46,17 @@ nunjucks.configure("src/views", {
     noCache: true
 });
 
-// Rota base
-server.get("/", (req: Request, res: Response) => {
-    const userName = (req.session as any).userName || null; // Agora a propriedade userName é reconhecida
-    return res.render("index.html", {
-        title: "Blackrun",
-        userName
-    });
-});
+// // Rota base
+// server.get("/", (req: Request, res: Response) => {
+//     const userName = (req.session as any).userName || null; // Agora a propriedade userName é reconhecida
+//     return res.render("index.html", {
+//         title: "Blackrun",
+//         userName
+//     });
+// });
 
 // Usa os grupos de rotas
-server.use("/", htmlRoutes);
+// server.use("/", htmlRoutes);
 server.use("/api", apiRoutes);
 
 // Middleware global de erro

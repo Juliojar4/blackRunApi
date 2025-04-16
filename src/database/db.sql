@@ -224,32 +224,18 @@ CREATE TABLE IF NOT EXISTS `users` (
   CONSTRAINT `FK_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE password_history (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  user_id INT NOT NULL,
-  password_hash TEXT NOT NULL,
-  changed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(id)
-);
 
-CREATE TABLE password_reset_tokens (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  user_id INT NOT NULL,
-  token VARCHAR(500) NOT NULL,
-  used BOOLEAN DEFAULT FALSE,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  expires_at DATETIME NOT NULL,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(id)
+
+CREATE TABLE tokens (
+  id INT AUTO_INCREMENT PRIMARY KEY,           -- Identificador único do token
+  user_id INT NOT NULL,                        -- ID do usuário associado ao token
+  token VARCHAR(255) NOT NULL,                 -- O token JWT
+  type VARCHAR(50) NOT NULL,                   -- Tipo do token (login, reset_password, etc.)
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP, -- Data de criação do token
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP -- Data da última atualização
 );
 
 
-
-CREATE TABLE used_tokens (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  token VARCHAR(255) NOT NULL,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
 
 
 
