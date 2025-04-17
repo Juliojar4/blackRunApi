@@ -13,18 +13,10 @@ const router = express.Router();
 
 // Buscar dados do usuário
 router.get(
-  '/user/:id',
+  '/user/me',
   checkAuth,
-  checkRole(['admin', 'events_owner', 'user']),
   (req: Request, res: Response, next: NextFunction) => {
-    const { id } = req.params;
-    const requesterRole = (req as any).user.role;
     const requesterId = (req as any).user.id;
-
-    // Permissão: user e events_owner só podem buscar seus próprios dados
-    if ((requesterRole === 'user' || requesterRole === 'events_owner') && requesterId != parseInt(id)) {
-      return next(createError(403, 'Você só pode acessar os próprios dados.'));
-    }
 
     db.query(
       `
@@ -53,7 +45,7 @@ router.get(
         FROM users
         WHERE id = ?
       `,
-      [id],
+      [requesterId],
       (err: QueryError | null, rows: any[]) => {
         if (err) return next(createError(500, 'Erro ao buscar usuário'));
         if (rows.length === 0) return next(createError(404, 'Usuário não encontrado'));

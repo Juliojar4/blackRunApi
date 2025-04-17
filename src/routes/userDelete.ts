@@ -1,12 +1,8 @@
 import express, { Request, Response, NextFunction } from 'express';
 import createError from 'http-errors';
-import bcrypt from 'bcrypt';
 import db from '../database/db';
 import { QueryError } from 'mysql2';
 import dotenv from 'dotenv';
-
-import { body, header, cookie, validationResult } from 'express-validator';
-import sanitizeHtml from 'sanitize-html';
 
 //middlewares
 import { checkAuth } from '../middlewares/checkAuth';

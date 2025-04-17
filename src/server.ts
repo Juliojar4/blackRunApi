@@ -15,7 +15,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || 'blackrun'; // Usando a var
 import { errorHandler } from './middlewares/errorHandler';
 
 // import htmlRoutes from "./routes/htmlRoutes";
-import apiRoutes from './routes/0rotas';
+import apiRoutes from './routes/@init';
 
 const server = express();
 
