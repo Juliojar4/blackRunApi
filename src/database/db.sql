@@ -193,31 +193,6 @@ CREATE TABLE IF NOT EXISTS `users` (
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
 
-CREATE TABLE IF NOT EXISTS `users` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `role` varchar(20) DEFAULT 'usuario',
-  `name` varchar(100) NOT NULL,
-  `email` varchar(255) NOT NULL,
-  `password` varchar(255) NOT NULL,
-  `created_at` datetime DEFAULT current_timestamp(),
-  `endereco` varchar(80) DEFAULT NULL,
-  `numerocasa` int(11) DEFAULT NULL,
-  `bairro` varchar(50) DEFAULT NULL,
-  `cep` char(8) DEFAULT NULL,
-  `cidade` varchar(50) DEFAULT NULL,
-  `estado` char(2) DEFAULT NULL,
-  `pais` varchar(50) DEFAULT NULL,
-  `telefone` bigint(20) DEFAULT NULL,
-  `contatoemergencia` bigint(20) DEFAULT NULL,
-  `nomecontatodeemergencia` varchar(50) DEFAULT NULL,
-  `datanascimento` date DEFAULT NULL,
-  `sexo` enum('Masculino','Feminino','Outro','Prefiro não dizer') DEFAULT NULL,
-  `aceitarecebermkt` tinyint(1) DEFAULT NULL,
-  PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE KEY `email` (`email`) USING BTREE,
-  KEY `idx_created_at` (`created_at`)
-) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
 -- Copiando estrutura para tabela blackrun.users
 CREATE TABLE IF NOT EXISTS `users` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -236,8 +211,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   `city` varchar(50) DEFAULT NULL,
   `state` char(2) DEFAULT NULL,
   `country` varchar(50) DEFAULT NULL,
-  `phone` bigint(20) DEFAULT NULL,
-  `emergency_contact_phone` bigint(20) DEFAULT NULL,
+  `phone` VARCHAR(20) DEFAULT NULL,
+  `emergency_contact_phone` VARCHAR(20) DEFAULT NULL,
   `emergency_contact_name` varchar(50) DEFAULT NULL,
   `birth_date` date DEFAULT NULL,
   `gender` enum('Male','Female','Other','Prefer not to say') DEFAULT NULL,
@@ -248,6 +223,21 @@ CREATE TABLE IF NOT EXISTS `users` (
   KEY `FK_updated_by` (`updated_by`),
   CONSTRAINT `FK_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+
+CREATE TABLE tokens (
+  id INT AUTO_INCREMENT PRIMARY KEY,           -- Identificador único do token
+  user_id INT NOT NULL,                        -- ID do usuário associado ao token
+  token VARCHAR(255) NOT NULL,                 -- O token JWT
+  type VARCHAR(50) NOT NULL,                   -- Tipo do token (login, reset_password, etc.)
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP, -- Data de criação do token
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP -- Data da última atualização
+);
+
+
+
+
 
 -- Exportação de dados foi desmarcado.
 
