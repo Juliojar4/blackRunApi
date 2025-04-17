@@ -3,7 +3,7 @@ import createError from 'http-errors';
 import db from "../database/db";
 import dotenv from 'dotenv';
 
-import { body, validationResult } from 'express-validator';
+import { body, header, cookie, validationResult } from 'express-validator';
 import sanitizeHtml from 'sanitize-html';
 
 //middlewares
@@ -267,11 +267,31 @@ body('rules')
       .optional()
       .isInt().withMessage('Capacidade máxima deve ser um número inteiro.')
       .toInt()
+      
+  ];
+
+  // Validação e sanitização dos headers e cookies
+  const validateAndSanitizeHeadersAndCookies = [
+  // Validação de cabeçalho (ex: token de autenticação)
+  header('authorization')
+    .optional()
+    .isString().withMessage('Token de autorização deve ser uma string.')
+    .trim() // Remove espaços extras
+    .customSanitizer(value => sanitizeText(value)) // Aplica a sanitização
+    .withMessage('Token de autorização contém caracteres inválidos.'),
+
+  // Validação de cookies (ex: sessão do usuário)
+  cookie('session_id')
+    .optional()
+    .isString().withMessage('session_id deve ser uma string.')
+    .trim() // Remove espaços extras
+    .customSanitizer(value => sanitizeText(value)) // Aplica a sanitização
+    .withMessage('session_id contém caracteres inválidos.')
   ];
   
   
   // Rota para criar um novo evento
-  router.post("/newevent", checkAuth, checkRole(["admin", "events_owner"]), validateAndSanitizeEventData, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  router.post("/newevent", checkAuth, checkRole(["admin", "events_owner"]), validateAndSanitizeEventData, validateAndSanitizeHeadersAndCookies, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const errors = validationResult(req);
   
     // Verifica se há erros de validação

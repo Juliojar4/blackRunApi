@@ -5,7 +5,7 @@ import db from "../database/db";
 import { QueryError } from "mysql2";
 import dotenv from 'dotenv';
 
-import { body, validationResult } from 'express-validator';
+import { body, header, cookie, validationResult } from 'express-validator';
 import sanitizeHtml from 'sanitize-html';
 
 dotenv.config();

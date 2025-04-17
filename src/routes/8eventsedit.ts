@@ -4,7 +4,7 @@ import db from "../database/db";
 import dotenv from 'dotenv';
 
 
-import { body, validationResult } from 'express-validator';
+import { body, header, cookie, validationResult } from 'express-validator';
 import sanitizeHtml from 'sanitize-html';
 
 //middlewares
@@ -269,6 +269,25 @@ const sanitizeText = (value: string): string => {
         .isInt().withMessage('Capacidade máxima deve ser um número inteiro.')
         .toInt()
     ];
+
+  // Validação e sanitização dos headers e cookies
+  const validateAndSanitizeHeadersAndCookies = [
+  // Validação de cabeçalho (ex: token de autenticação)
+  header('authorization')
+    .optional()
+    .isString().withMessage('Token de autorização deve ser uma string.')
+    .trim() // Remove espaços extras
+    .customSanitizer(value => sanitizeText(value)) // Aplica a sanitização
+    .withMessage('Token de autorização contém caracteres inválidos.'),
+
+  // Validação de cookies (ex: sessão do usuário)
+  cookie('session_id')
+    .optional()
+    .isString().withMessage('session_id deve ser uma string.')
+    .trim() // Remove espaços extras
+    .customSanitizer(value => sanitizeText(value)) // Aplica a sanitização
+    .withMessage('session_id contém caracteres inválidos.')
+  ];
   
   
   
@@ -276,7 +295,7 @@ const sanitizeText = (value: string): string => {
   router.put("/events/edit/:id", 
     checkAuth, // Verifica se o usuário está autenticado
     checkRole(["admin", "events_owner"]), // Verifica a permissão do usuário
-    sanitizeFields, // Aplica a validação e sanitização dos dados
+    sanitizeFields, validateAndSanitizeHeadersAndCookies, // Aplica a validação e sanitização dos dados
     async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       const { id } = req.params;
       const requester = (req as any).user;

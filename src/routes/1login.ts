@@ -6,7 +6,7 @@ import db from "../database/db";
 import dotenv from 'dotenv';
 import rateLimit from 'express-rate-limit';
 
-import { body, validationResult } from 'express-validator';
+import { body, header, cookie, validationResult } from 'express-validator';
 
 dotenv.config();
 
