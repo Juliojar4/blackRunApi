@@ -42,6 +42,8 @@ import addeventresultRoute from './18addeventresult';
 import sponsorsRoute from './19sponsors';
 import adsRoute from './20ads';
 import resetpasswordRoute from './21resetpassword';
+import userinformationsRoute from './22userinformations';
+
 
 dotenv.config();
 const router = express.Router();
@@ -70,6 +72,8 @@ router.use('/', addeventresultRoute);
 router.use('/', sponsorsRoute);
 router.use('/', adsRoute);
 router.use('/', resetpasswordRoute);
+router.use('/', userinformationsRoute);
+
 
 // Buscar todos os eventos retorna tudo sem filtro
 // router.get("/eventos", (req: Request, res: Response) => {
