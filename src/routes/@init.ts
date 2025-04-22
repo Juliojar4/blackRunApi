@@ -11,8 +11,9 @@ import userdeleteRoute from './userDelete';
 import neweventRoute from './newEvent';
 import eventseditRoute from './eventsEdit';
 import eventsvariationsRoute from './eventsVariations';
-import eventstagsRoute from './eventsTags';
-import deleteeventRoute from './deleteEvent';
+import eventsAddonsRoute from './eventsAddons';
+import eventsTagsRoute from './eventsTags';
+import deleteEventRoute from './deleteEvent';
 import searchRoute from './search';
 import eventsRoute from './events';
 import eventsfutureRoute from './eventsFuture';
@@ -25,6 +26,10 @@ import sponsorsRoute from './sponsors';
 import adsRoute from './ads';
 import resetpasswordRoute from './resetPassword';
 import userinformationsRoute from './userInformations';
+
+
+import createCouponRoute from './createCoupon';
+import registrationEventRoute from './registrationEvent';
 
 dotenv.config();
 const router = express.Router();
@@ -40,8 +45,10 @@ router.use('/', userdeleteRoute);
 router.use('/', neweventRoute);
 router.use('/', eventseditRoute);
 router.use('/', eventsvariationsRoute);
-router.use('/', eventstagsRoute);
-router.use('/', deleteeventRoute);
+router.use('/', eventsAddonsRoute);
+
+router.use('/', eventsTagsRoute);
+router.use('/', deleteEventRoute);
 router.use('/', searchRoute);
 router.use('/', eventsRoute);
 router.use('/', eventsfutureRoute);
@@ -54,6 +61,11 @@ router.use('/', sponsorsRoute);
 router.use('/', adsRoute);
 router.use('/', resetpasswordRoute);
 router.use('/', userinformationsRoute);
+
+
+router.use('/', createCouponRoute);
+router.use('/', registrationEventRoute);
+
 
 // Buscar todos os eventos retorna tudo sem filtro
 // router.get("/eventos", (req: Request, res: Response) => {

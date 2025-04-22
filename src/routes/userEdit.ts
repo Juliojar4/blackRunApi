@@ -16,6 +16,48 @@ dotenv.config();
 
 const router = express.Router();
 
+// Função para validar CPF
+const isValidCPF = (cpf: string): boolean => {
+  // Remove caracteres não numéricos
+  cpf = cpf.replace(/[^\d]+/g, '');
+
+  // Verifica se o CPF possui 11 dígitos
+  if (cpf.length !== 11) {
+    return false;
+  }
+
+  // Verifica se todos os números são iguais, o que é um CPF inválido
+  if (/^(\d)\1{10}$/.test(cpf)) {
+    return false;
+  }
+
+  // Cálculo do primeiro dígito verificador
+  let sum = 0;
+  let weight = 10;
+  for (let i = 0; i < 9; i++) {
+    sum += parseInt(cpf.charAt(i)) * weight--;
+  }
+  let firstCheckDigit = 11 - (sum % 11);
+  if (firstCheckDigit === 10 || firstCheckDigit === 11) {
+    firstCheckDigit = 0;
+  }
+
+  // Cálculo do segundo dígito verificador
+  sum = 0;
+  weight = 11;
+  for (let i = 0; i < 10; i++) {
+    sum += parseInt(cpf.charAt(i)) * weight--;
+  }
+  let secondCheckDigit = 11 - (sum % 11);
+  if (secondCheckDigit === 10 || secondCheckDigit === 11) {
+    secondCheckDigit = 0;
+  }
+
+  // Compara os dígitos calculados com os fornecidos
+  return firstCheckDigit === parseInt(cpf.charAt(9)) && secondCheckDigit === parseInt(cpf.charAt(10));
+};
+
+
 // Função de sanitização e validação
 const validateAndSanitizeUserEdit = [
   // Validação do ID do usuário (garante que seja composto apenas por números)
@@ -53,6 +95,14 @@ const validateAndSanitizeUserEdit = [
     .withMessage('A senha deve ter entre 6 e 20 caracteres.')
     .matches(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/)
     .withMessage('A senha deve conter letras e números.'),
+
+  body('cpf')
+    .optional()
+    .isLength({ min: 11, max: 11 })
+    .withMessage('CPF deve ter exatamente 11 dígitos.')
+    .isNumeric()
+    .withMessage('CPF deve conter apenas números.')
+    .customSanitizer((value) => sanitizeHtml(value)), // Sanitiza para evitar XSS
 
   body('address')
     .optional()
@@ -122,6 +172,23 @@ router.put(
       );
     }
 
+        // Se houver erros de validação, retornamos um erro com detalhes
+    if (!errors.isEmpty()) {
+      return next(
+        createError(400, {
+          message: 'Erro de validação',
+          errors: errors.array(),
+        })
+      );
+    }
+
+    const { cpf } = req.body;
+
+    // Verifica se o CPF é válido
+    if (cpf && !isValidCPF(cpf)) {
+      return next(createError(400, 'CPF inválido.'));
+    }
+
     const { id } = req.params;
     const userId = (req as any).user.id; // 'user' foi decodificado pelo middleware checkAuth
     const requesterRole = (req as any).user.role;
@@ -163,6 +230,7 @@ router.put(
           last_name,
           email,
           password,
+          cpf,       
           address,
           house_number,
           neighborhood,
@@ -213,6 +281,7 @@ router.put(
           last_name,
           password: hashedPassword,
           email,
+          cpf,
           address,
           house_number,
           neighborhood,

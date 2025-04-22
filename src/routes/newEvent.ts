@@ -169,21 +169,21 @@ const validateAndSanitizeEventData = [
 
   // Validação e sanitização de 'official_photos' - deve ser um array de URLs válidas
   body('official_photos')
-    .optional()
-    .isArray()
-    .withMessage('Fotos oficiais deve ser um array.')
-    .custom((value) => {
-      if (Array.isArray(value)) {
-        value.forEach((url) => {
-          // Valida se cada item é uma URL válida
-          if (!/^https?:\/\/[^\s]+$/.test(url)) {
-            throw new Error(`URL inválida encontrada em fotos oficiais: ${url}`);
-          }
-        });
-      }
-      return value; // Retorna o valor após a validação
-    })
-    .withMessage('Fotos oficiais contém caracteres inválidos.'),
+  .optional()
+  .isArray()
+  .withMessage('Fotos oficiais deve ser um array.')
+  .custom((value) => {
+    if (Array.isArray(value)) {
+      value.forEach((url) => {
+        // Valida se cada item é uma URL válida
+        if (!/^https?:\/\/[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(\/[^\s]*)?$/.test(url)) {
+          throw new Error(`URL inválida encontrada em fotos oficiais: ${url}`);
+        }
+      });
+    }
+    return value; // Retorna o valor após a validação
+  })
+  .withMessage('Fotos oficiais contém caracteres inválidos.'),
 
   // Validação e sanitização de 'rules' - deve ser uma string
   body('rules')
@@ -291,19 +291,20 @@ const validateAndSanitizeEventData = [
       })
     ),
 
-  body('variations')
+    body('variations')
     .optional()
     .isArray()
     .withMessage('As variações devem ser uma lista.')
     .customSanitizer((value) =>
       value.map((variation: any) => ({
         ...variation,
-        title: sanitizeText(variation.title),
-        price: variation.price,
-        route_description: sanitizeText(variation.route_description),
-        official_photo: sanitizeText(variation.official_photo),
+        title: sanitizeText(variation.title), // Sanitiza o título
+        price: variation.price, // Mantém o preço inalterado
+        route_description: sanitizeText(variation.route_description), // Sanitiza a descrição da rota
+        official_photo: variation.official_photo, // Deixa a URL da foto inalterada
       }))
     ),
+  
 
   body('tags')
     .optional()
@@ -477,11 +478,14 @@ router.post(
       // Inserção de variações
       if (variations.length > 0) {
         const variationQueries = variations.map((variation: any) => {
-          const { title, price, route_description, official_photo, tickets_available } = variation;
+          const { title, price, route_description, official_photo, tickets_available, addons } = variation;
+          
+          // Inserir variação
           const modQuery = `
             INSERT INTO variations (event_id, title, price, route_description, official_photo, tickets_available)
             VALUES (?, ?, ?, ?, ?, ?)
           `;
+          
           const modValues = [
             eventId,
             title,
@@ -490,7 +494,29 @@ router.post(
             official_photo || '',
             tickets_available || null,
           ];
-          return db.promise().query(modQuery, modValues);
+
+          return db.promise().query(modQuery, modValues).then(async (result: any) => {
+            const variationId = result[0].insertId;
+
+            // Inserção dos addons relacionados à variação
+            if (addons && addons.length > 0) {
+              const addonQueries = addons.map((addon: any) => {
+                const addonQuery = `
+                INSERT INTO addons (variation_id, name, price, quantity_available)
+                VALUES (?, ?, ?, ?)
+              `;
+              const addonValues = [
+                variationId,
+                addon.name,
+                addon.price,
+                addon.quantity_available || null
+              ];
+                return db.promise().query(addonQuery, addonValues);
+              });
+
+              await Promise.all(addonQueries);
+            }
+          });
         });
 
         await Promise.all(variationQueries);
@@ -540,6 +566,7 @@ router.post(
     }
   }
 );
+
 
 // Exporta o router para que possa ser importado em outros arquivos
 export default router;

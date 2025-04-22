@@ -54,18 +54,30 @@ CREATE TABLE events (
 
 
 CREATE TABLE variations (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    event_id INT NOT NULL,
-    title VARCHAR(255),
-    price DECIMAL(10,2),
-    route_description TEXT,
-    tickets_available INT DEFAULT NULL,
-    official_photo TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    updated_by INT DEFAULT NULL,
-    FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  event_id INT NOT NULL,
+  title VARCHAR(255),
+  price DECIMAL(10, 2),
+  route_description TEXT,
+  tickets_available INT DEFAULT NULL,
+  official_photo TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  updated_by INT DEFAULT NULL,
+  FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
 );
+
+
+CREATE TABLE addons (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  variation_id INT NOT NULL,
+  name VARCHAR(255),
+  price DECIMAL(10, 2),
+  quantity_available INT DEFAULT NULL,
+  FOREIGN KEY (variation_id) REFERENCES variations(id) ON DELETE CASCADE
+);
+
+
 
 
 CREATE TABLE tags (
@@ -95,6 +107,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `created_at` datetime DEFAULT current_timestamp(),
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `updated_by` int(11) DEFAULT NULL,
+  `cpf` varchar(11) UNIQUE DEFAULT NULL,
   `address` varchar(80) DEFAULT NULL,
   `house_number` int(11) DEFAULT NULL,
   `neighborhood` varchar(50) DEFAULT NULL,
@@ -114,6 +127,44 @@ CREATE TABLE IF NOT EXISTS `users` (
   KEY `FK_updated_by` (`updated_by`),
   CONSTRAINT `FK_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+CREATE TABLE orders (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL, -- ID do usuário que fez o pedido (pode ser útil para associar o dono do pedido)
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  status ENUM('on-hold', 'paid', 'cancelled') DEFAULT 'on-hold',
+  event_id INT NOT NULL, -- ID do evento
+  variation_id INT NOT NULL, -- ID da modalidade (variação do evento)
+  addons JSON, -- Lista dos addons escolhidos (array de objetos)
+  reservation_expiry DATETIME,
+  partial_value DECIMAL(10, 2) NOT NULL, -- Valor parcial (valor do produto)
+  total_value DECIMAL(10, 2) NOT NULL, -- Valor total (soma total + addons)
+  discount DECIMAL(10, 2) DEFAULT 0, -- Valor do desconto aplicado
+  final_value DECIMAL(10, 2) NOT NULL, -- Valor final (após o desconto)
+  team_name VARCHAR(255), -- Nome da equipe, se houver
+  coupons_used JSON, -- Cupons usados no pedido (array de objetos)
+  notes TEXT, -- Notas do pedido
+  user_data JSON, -- Dados do inscrito como um JSON (nome, cpf, nascimento, etc)
+  FOREIGN KEY (user_id) REFERENCES users(id), -- Associa o pedido ao usuário
+  FOREIGN KEY (event_id) REFERENCES events(id), -- Associa o pedido ao evento
+  FOREIGN KEY (variation_id) REFERENCES variations(id) -- Associa o pedido à variação do evento
+);
+
+
+
+CREATE TABLE coupons (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(50) NOT NULL,        -- Código do cupom
+  description TEXT,                 -- Descrição do cupom (opcional)
+  discount_percentage DECIMAL(5, 2), -- Percentual de desconto (exemplo: 10.00 para 10%)
+  expiration_date DATETIME,         -- Data de validade do cupom
+  status ENUM('ativo', 'inativo') DEFAULT 'ativo', -- Status do cupom (ativo ou inativo)
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,  -- Data de criação do cupom
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP -- Data de atualização
+);
+
 
 
 
