@@ -29,7 +29,14 @@ import userinformationsRoute from './userInformations';
 
 
 import createCouponRoute from './createCoupon';
-import registrationEventRoute from './registrationEvent';
+import editCouponRoute from './editCoupon';
+import deleteCouponRoute from './deleteCoupon';
+
+
+import subscribeEventRoute from './subscribeEvent';
+import ordersRoute from './orders';
+
+
 
 dotenv.config();
 const router = express.Router();
@@ -64,7 +71,13 @@ router.use('/', userinformationsRoute);
 
 
 router.use('/', createCouponRoute);
-router.use('/', registrationEventRoute);
+router.use('/', editCouponRoute);
+router.use('/', deleteCouponRoute);
+
+
+router.use('/', subscribeEventRoute);
+router.use('/', ordersRoute);
+
 
 
 // Buscar todos os eventos retorna tudo sem filtro

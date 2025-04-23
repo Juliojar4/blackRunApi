@@ -156,14 +156,20 @@ CREATE TABLE orders (
 
 CREATE TABLE coupons (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  code VARCHAR(50) NOT NULL,        -- Código do cupom
-  description TEXT,                 -- Descrição do cupom (opcional)
-  discount_percentage DECIMAL(5, 2), -- Percentual de desconto (exemplo: 10.00 para 10%)
-  expiration_date DATETIME,         -- Data de validade do cupom
-  status ENUM('ativo', 'inativo') DEFAULT 'ativo', -- Status do cupom (ativo ou inativo)
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,  -- Data de criação do cupom
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP -- Data de atualização
+  event_id INT NOT NULL, -- Atrelado a um evento
+  code VARCHAR(50) NOT NULL UNIQUE, -- Código único
+  discount_type ENUM('percentage', 'fixed') NOT NULL, -- Tipo de desconto
+  discount_value DECIMAL(10, 2) NOT NULL, -- Valor do desconto
+  expiration_date DATETIME,
+  usage_limit INT DEFAULT NULL, -- Quantidade máxima de usos
+  usage_count INT DEFAULT 0, -- Quantas vezes já foi usado
+  status BOOLEAN DEFAULT TRUE, -- TRUE = ativo, FALSE = inativo
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  created_by INT NOT NULL, -- ID do usuário que criou o cupom
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  updated_by INT NOT NULL -- ID do usuário que atualizou o cupom
 );
+
 
 
 
