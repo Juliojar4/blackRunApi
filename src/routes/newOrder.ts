@@ -138,8 +138,9 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
 
     const finalTotal = (parseFloat(totalValue) - discountAmount).toFixed(2);
     const reservationExpiry = new Date();
-    reservationExpiry.setMinutes(reservationExpiry.getMinutes() + 15);
+    reservationExpiry.setMinutes(reservationExpiry.getMinutes() + 15); //padrao 15 minutos 1 minuto para teste interno aqui definimos os minutos para voltarmos o estoque caso o cliente nao pague
 
+    // Inserir o pedido
     const insertResult = await queryAsync(
       'INSERT INTO orders (user_id, event_id, variation_id, partial_value, total_value, final_value, discount, addons, coupons_used, notes, user_data, status, reservation_expiry) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
@@ -158,6 +159,45 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
         reservationExpiry.toISOString().slice(0, 19).replace('T', ' ')
       ]
     );
+
+    // Reduzir quantidade de variation
+    await queryAsync('UPDATE variations SET tickets_available = tickets_available - 1 WHERE id = ?', [variationId]);
+
+    // Reduzir quantidade de addons
+    for (const addonId of validAddons) {
+      await queryAsync('UPDATE addons SET quantity_available = quantity_available - 1 WHERE id = ?', [addonId]);
+    }
+
+    // Agendar reversão do estoque caso o pedido não seja pago
+    setTimeout(async () => {
+      const orderResult = await queryAsync('SELECT status, variation_id, addons FROM orders WHERE id = ?', [insertResult.insertId]);
+    
+      if (orderResult.length > 0) {
+        const order = orderResult[0];
+    
+        if (order.status === 'on-hold') {
+          const variationId = order.variation_id;
+          const addons = JSON.parse(order.addons);
+    
+          console.log(`Voltando estoque do pedido ID: ${insertResult.insertId}. O pedido está "on-hold", revertendo o estoque...`);
+    
+          await queryAsync('UPDATE variations SET tickets_available = tickets_available + 1 WHERE id = ?', [variationId]);
+    
+          for (const addonId of addons) {
+            await queryAsync('UPDATE addons SET quantity_available = quantity_available + 1 WHERE id = ?', [addonId]);
+          }
+    
+          console.log(`Estoque de variação e addons revertido para o pedido ID: ${insertResult.insertId}`);
+        } else if (order.status === 'paid') {
+          console.log(`Pedido ID: ${insertResult.insertId} foi pago. Não é necessário voltar o estoque.`);
+        } else if (order.status === 'cancelled') {
+          console.log(`Pedido ID: ${insertResult.insertId} está cancelado. Estoque já deve ter sido revertido anteriormente ou não precisa de ação.`);
+        } else {
+          console.warn(`Pedido ID: ${insertResult.insertId} está com status desconhecido: ${order.status}`);
+        }
+      }
+    }, reservationExpiry.getTime() - Date.now());    
+    
 
     res.status(201).json({
       message: 'Inscrição realizada com sucesso!',
