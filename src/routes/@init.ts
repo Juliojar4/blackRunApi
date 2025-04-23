@@ -33,7 +33,7 @@ import editCouponRoute from './editCoupon';
 import deleteCouponRoute from './deleteCoupon';
 
 
-import subscribeEventRoute from './subscribeEvent';
+import newOrderRoute from './newOrder';
 import ordersRoute from './orders';
 
 
@@ -75,7 +75,7 @@ router.use('/', editCouponRoute);
 router.use('/', deleteCouponRoute);
 
 
-router.use('/', subscribeEventRoute);
+router.use('/', newOrderRoute);
 router.use('/', ordersRoute);
 
 
