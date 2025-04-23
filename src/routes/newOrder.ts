@@ -61,17 +61,6 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
     if (eventResult.length === 0) throw createError(404, 'Evento não encontrado ou indisponível.');
     const event = eventResult[0];
 
-    // ✅ Verificação da data de abertura e fechamento
-    const now = new Date();
-
-    if (new Date(event.opening_datetime) > now) {
-      throw createError(400, 'Inscrições ainda não estão abertas.');
-    }
-
-    if (new Date(event.closing_datetime) < now) {
-      throw createError(400, 'Período de inscrição encerrado.');
-    }
-
     const countResult = await queryAsync('SELECT COUNT(*) AS total FROM orders WHERE event_id = ? AND status IN ("on-hold", "pago")', [eventId]);
     if (event.maximum_capacity !== null && countResult[0].total >= event.maximum_capacity) {
       throw createError(400, 'Capacidade máxima do evento atingida.');
