@@ -4,6 +4,10 @@ import db from '../database/db';
 import { QueryError } from 'mysql2';
 import dotenv from 'dotenv';
 
+// middlewares
+import { checkAuth } from '../middlewares/checkAuth'; // Verificar se o usuário está autenticado
+import { checkRole } from '../middlewares/checkRole'; // Verificar se o usuário tem permissão de admin
+
 // helpers
 import { formatDateWithHyphen } from '../helpers/dateUtils';
 
@@ -11,7 +15,7 @@ dotenv.config();
 const router = express.Router();
 
 // Rota para pegar todos os pedidos
-router.get('/orders', (req: Request, res: Response, next: NextFunction) => {
+router.get('/orders', checkAuth, checkRole(['admin']), (req: Request, res: Response, next: NextFunction) => {
   db.query(
     `
       SELECT 

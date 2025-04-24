@@ -95,12 +95,13 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
 
     const totalValue = (parseFloat(variation.price) + totalAddonPrice).toFixed(2);
 
-    const userResult = await queryAsync('SELECT first_name, last_name, cpf, birth_date FROM users WHERE id = ?', [userId]);
+    const userResult = await queryAsync('SELECT first_name, last_name, cpf, email, birth_date FROM users WHERE id = ?', [userId]);
     const user = userResult[0];
     const userData = {
       first_name: user.first_name,
       last_name: user.last_name,
       cpf: user.cpf,
+      email: user.email,
       birth_date: user.birth_date,
     };
 

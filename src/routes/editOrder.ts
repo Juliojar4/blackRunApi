@@ -124,34 +124,43 @@ router.put(
       // Agora calcula o final value considerando o desconto
       finalValue = totalValue;
       
-      if (coupon) {
-        const [couponResult]: any = await db
-          .promise()
-          .query('SELECT * FROM coupons WHERE code = ? AND status = 1', [coupon]);
-
-        if (couponResult.length > 0) {
-          const c = couponResult[0];
-
-          if (c.event_id && c.event_id !== order.event_id) {
-            throw createError(400, 'Cupom não é válido para este evento.');
-          }
-
-          if (c.discount_type === 'percentage') {
-            discount = finalValue * (parseFloat(c.discount_value) / 100);
-          } else {
-            discount = parseFloat(c.discount_value);
-          }
-
-          finalValue -= discount;
-          couponsUsed = JSON.stringify({ code: coupon });
+      if (req.body.hasOwnProperty('coupon')) {  // Verifica se o campo "coupon" foi enviado
+        if (coupon === '') {
+          // Remover cupom
+          discount = 0;  // Zera o desconto
+          couponsUsed = null;  // Remove os cupons usados
         } else {
-          throw createError(400, 'Cupom inválido ou indisponível');
+          // Aplicar cupom
+          const [couponResult]: any = await db
+            .promise()
+            .query('SELECT * FROM coupons WHERE code = ? AND status = 1', [coupon]);
+      
+          if (couponResult.length > 0) {
+            const c = couponResult[0];
+      
+            if (c.event_id && c.event_id !== order.event_id) {
+              throw createError(400, 'Cupom não é válido para este evento.');
+            }
+      
+            if (c.discount_type === 'percentage') {
+              discount = finalValue * (parseFloat(c.discount_value) / 100);
+            } else {
+              discount = parseFloat(c.discount_value);
+            }
+      
+            finalValue -= discount;
+            couponsUsed = JSON.stringify({ code: coupon });
+          } else {
+            throw createError(400, 'Cupom inválido ou indisponível');
+          }
         }
       } else {
+        // Se não enviaram um novo cupom, mantém o anterior
         discount = parseFloat(order.discount);
         couponsUsed = order.coupons_used;
         finalValue -= discount;
       }
+      
 
       // Atualizar pedido no banco
       await db.promise().query(
