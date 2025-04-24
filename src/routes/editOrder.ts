@@ -17,7 +17,7 @@ const sanitizeEditOrder = [
 ];
 
 router.put(
-  '/order/edit/:id',
+  '/edit/order/:id',
   checkAuth,
   checkRole(['admin']),
   sanitizeEditOrder,
