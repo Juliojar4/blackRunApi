@@ -134,7 +134,7 @@ CREATE TABLE orders (
   user_id INT NOT NULL, -- ID do usuário que fez o pedido (pode ser útil para associar o dono do pedido)
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  status ENUM('on-hold', 'paid', 'cancelled') DEFAULT 'on-hold',
+  status ENUM('on-hold', 'paid', 'cancelled', 'refund') DEFAULT 'on-hold',
   event_id INT NOT NULL, -- ID do evento
   variation_id INT NOT NULL, -- ID da modalidade (variação do evento)
   addons JSON, -- Lista dos addons escolhidos (array de objetos)

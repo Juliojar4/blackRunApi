@@ -34,36 +34,49 @@ router.put(
 
       const order = orderResult[0];
 
+      if (order.status === 'refund') {
+        throw createError(400, 'Pedidos com status "refund" não podem ser editados.');
+      }
+      
       if (order.status === 'cancelled') {
-        throw createError(400, 'Não é possível editar pedidos com status "cancelled".');
+        const keys = Object.keys(req.body).filter(key => key !== 'status');
+        
+        if (status === 'refund' && keys.length === 0) {
+          // Só permite alterar para "refund" e mais nada
+          await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['refund', id]);
+        } else {
+          // Bloqueia qualquer outra tentativa de edição
+          throw createError(400, 'Pedidos com status "cancelled" só podem ser alterados para "refund", e sem alterar outros campos.');
+        }
       }
       
-      if (order.status === 'paid' && (!status || status !== 'cancelled')) {
-        throw createError(400, 'Pedidos com status "paid" só podem ser cancelados.');
+      if (order.status === 'paid') {
+        // Permite edição, mas só aceita alteração de status para "cancelled" (ou nenhuma mudança)
+        if (status && status !== 'cancelled' && status !== 'paid') {
+          throw createError(400, 'Pedidos com status "paid" só podem ser cancelados ou mantidos como "paid".');
+        }
       }
       
+      // Processa mudanças de status válidas
       if (status && status !== order.status) {
         if (status === 'cancelled') {
-          // Permite cancelar pedidos "on-hold" ou "paid"
           if (order.status === 'paid' || order.status === 'on-hold') {
             await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['cancelled', id]);
           } else {
             throw createError(400, 'Não é possível cancelar este pedido no status atual.');
           }
         } else if (status === 'paid') {
-          // Permite mover de "on-hold" para "paid"
           if (order.status !== 'on-hold') {
-            throw createError(400, 'Não é possível alterar o status para "paid" se o pedido não estiver em "on-hold".');
+            throw createError(400, 'Só é possível mover um pedido para "paid" a partir de "on-hold".');
           }
           await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['paid', id]);
         } else if (status === 'on-hold') {
-          // Não permite mover "paid" ou "cancelled" para "on-hold"
           if (order.status === 'paid' || order.status === 'cancelled') {
             throw createError(400, 'Não é possível mover um pedido de "paid" ou "cancelled" para "on-hold".');
           }
           await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['on-hold', id]);
         } else {
-          throw createError(400, 'Status inválido para essa transição.');
+          throw createError(400, 'Status alterado para refund.');
         }
       }
       
@@ -71,59 +84,64 @@ router.put(
       if (userData && userData.cpf && !isValidCPF(userData.cpf)) {
         throw createError(400, 'CPF inválido.');
       }
-      
+
+      let totalValue = 0;  // Valor total inicial
       let finalValue = 0;
       let discount = 0;
       let totalAddonPrice = 0;
       let couponsUsed = order.coupons_used;
-      
+
       const currentVariationId = variationId || order.variation_id;
       const [variationResult]: any = await db
         .promise()
         .query('SELECT * FROM variations WHERE id = ? AND event_id = ?', [currentVariationId, order.event_id]);
-      
+
       if (variationResult.length === 0 || variationResult[0].tickets_available <= 0) {
         throw createError(400, 'Variação inválida, indisponível ou não pertence ao evento do pedido.');
       }
-      
-      finalValue += parseFloat(variationResult[0].price);
-      
-      // Verificar se addons pertencem à variação
+
+      // Calcular o total value
+      totalValue += parseFloat(variationResult[0].price);
+
+      // Verificar e adicionar o preço dos addons
       const updatedAddons = addonIds || JSON.parse(order.addons || '[]');
       if (updatedAddons.length > 0) {
         for (const addonId of updatedAddons) {
           const [addonResult]: any = await db
             .promise()
             .query('SELECT * FROM addons WHERE id = ? AND variation_id = ?', [addonId, currentVariationId]);
-      
+
           if (addonResult.length === 0 || addonResult[0].quantity_available <= 0) {
             throw createError(400, `Addon ${addonId} inválido, esgotado ou não pertence à variação selecionada.`);
           }
-      
+
           totalAddonPrice += parseFloat(addonResult[0].price);
         }
       }
-      finalValue += totalAddonPrice;
+
+      totalValue += totalAddonPrice;
+
+      // Agora calcula o final value considerando o desconto
+      finalValue = totalValue;
       
-      // Cupom
       if (coupon) {
         const [couponResult]: any = await db
           .promise()
           .query('SELECT * FROM coupons WHERE code = ? AND status = 1', [coupon]);
-      
+
         if (couponResult.length > 0) {
           const c = couponResult[0];
-      
+
           if (c.event_id && c.event_id !== order.event_id) {
             throw createError(400, 'Cupom não é válido para este evento.');
           }
-      
+
           if (c.discount_type === 'percentage') {
             discount = finalValue * (parseFloat(c.discount_value) / 100);
           } else {
             discount = parseFloat(c.discount_value);
           }
-      
+
           finalValue -= discount;
           couponsUsed = JSON.stringify({ code: coupon });
         } else {
@@ -134,7 +152,7 @@ router.put(
         couponsUsed = order.coupons_used;
         finalValue -= discount;
       }
-      
+
       // Atualizar pedido no banco
       await db.promise().query(
         `UPDATE orders SET 
@@ -142,6 +160,7 @@ router.put(
           addons = ?, 
           notes = ?, 
           final_value = ?, 
+          total_value = ?, 
           discount = ?, 
           coupons_used = ?, 
           user_data = ? 
@@ -151,19 +170,21 @@ router.put(
           JSON.stringify(updatedAddons),
           notes || order.notes,
           finalValue.toFixed(2),
+          totalValue.toFixed(2),  // Atualizando o total_value aqui também
           discount.toFixed(2),
           couponsUsed,
           JSON.stringify(userData || JSON.parse(order.user_data)),
           id,
         ]
       );
-      
+
       res.status(200).json({ message: 'Pedido atualizado com sucesso.', orderId: id });
-      
+
     } catch (err) {
       next(err);
     }
   }
 );
+
 
 export default router;
