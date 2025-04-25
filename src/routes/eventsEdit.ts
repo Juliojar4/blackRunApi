@@ -10,18 +10,12 @@ import sanitizeHtml from 'sanitize-html';
 import { checkAuth } from '../middlewares/checkAuth';
 import { checkRole } from '../middlewares/checkRole';
 
+import { sanitizeText } from '../helpers/sanitizeText';
+
 dotenv.config();
 const router = express.Router();
 
-const sanitizeText = (value: string): string => {
-  if (typeof value !== 'string') {
-    return '';
-  }
-  // Remove tags HTML diretamente sem transformar em entidades
-  const noTags = value.replace(/<[^>]*>?/gm, ''); // remove qualquer tag HTML
-  // Remove qualquer caractere não alfanumérico (com acentos e espaço)
-  return noTags.replace(/[^a-zA-Z0-9á-úÁ-Ú\s]/g, '');
-};
+
 
 // Middleware de validação e sanitização dos dados do evento
 const sanitizeFields = [

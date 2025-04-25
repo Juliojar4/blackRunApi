@@ -12,7 +12,7 @@ const sanitizeDeleteOrder = [
 ];
 
 router.delete(
-  '/delete/order/:id',
+  '/delete/orders/:id',
   checkAuth,
   checkRole(['admin']),
   sanitizeDeleteOrder,

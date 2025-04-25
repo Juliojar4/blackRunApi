@@ -145,12 +145,21 @@ CREATE TABLE orders (
   final_value DECIMAL(10, 2) NOT NULL, -- Valor final (após o desconto)
   team_name VARCHAR(255), -- Nome da equipe, se houver
   coupons_used JSON, -- Cupons usados no pedido (array de objetos)
-  notes TEXT, -- Notas do pedido
   user_data JSON, -- Dados do inscrito como um JSON (nome, cpf, nascimento, etc)
   FOREIGN KEY (user_id) REFERENCES users(id), -- Associa o pedido ao usuário
   FOREIGN KEY (event_id) REFERENCES events(id), -- Associa o pedido ao evento
   FOREIGN KEY (variation_id) REFERENCES variations(id) -- Associa o pedido à variação do evento
 );
+
+CREATE TABLE order_notes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL, -- ID do pedido associado
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  description TEXT NOT NULL, -- Conteúdo da nota
+  type ENUM('private', 'customer', 'system') DEFAULT 'system', -- Tipo da nota
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+);
+
 
 
 
@@ -170,6 +179,19 @@ CREATE TABLE coupons (
   updated_by INT NOT NULL -- ID do usuário que atualizou o cupom
 );
 
+
+CREATE TABLE teams (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  owner_id INT NOT NULL,  -- Usuário responsável pela equipe
+  manager_name VARCHAR(255) NOT NULL,  -- Nome do responsável
+  manager_email VARCHAR(255) NOT NULL,  -- Email do responsável
+  manager_phone VARCHAR(20) NOT NULL,  -- Telefone do responsável
+  members JSON,  -- Lista de IDs de usuários que fazem parte da equipe
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (owner_id) REFERENCES users(id)
+);
 
 
 

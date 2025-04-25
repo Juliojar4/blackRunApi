@@ -1,7 +1,6 @@
 import express, { Request, Response, NextFunction } from 'express';
 import createError from 'http-errors';
 import db from '../database/db';
-import { QueryError } from 'mysql2';
 import { checkAuth } from '../middlewares/checkAuth';
 import { body } from 'express-validator';
 
@@ -33,14 +32,6 @@ const sanitizeOrderData = [
       }
       return true;
     }),
-
-  // Sanitização das notas (string)
-  body('notes')
-    .optional()
-    .isString()
-    .withMessage('Notas devem ser uma string.')
-    .trim() // Remove espaços extras antes e depois da string
-    .escape(), // Escapa caracteres especiais (como <, >, &, etc.) para prevenir XSS
 ];
 
 function queryAsync(sql: string, params: any[] = []): Promise<any> {
@@ -54,7 +45,7 @@ function queryAsync(sql: string, params: any[] = []): Promise<any> {
 
 router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { eventId, variationId, addonIds, coupon, notes } = req.body;
+    const { eventId, variationId, addonIds, coupon} = req.body;
     const userId = (req as any).user.id;
 
     const eventResult = await queryAsync('SELECT * FROM events WHERE id = ? AND status = "publicado"', [eventId]);
@@ -143,7 +134,7 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
 
     // Inserir o pedido
     const insertResult = await queryAsync(
-      'INSERT INTO orders (user_id, event_id, variation_id, partial_value, total_value, final_value, discount, addons, coupons_used, notes, user_data, status, reservation_expiry) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO orders (user_id, event_id, variation_id, partial_value, total_value, final_value, discount, addons, coupons_used, user_data, status, reservation_expiry) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         userId,
         eventId,
@@ -154,11 +145,19 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
         discountAmount.toFixed(2),
         JSON.stringify(validAddons),
         JSON.stringify(couponUsed || null),
-        notes,
         JSON.stringify(userData),
         'on-hold',
         reservationExpiry.toISOString().slice(0, 19).replace('T', ' ')
       ]
+    );
+
+    // Adicionando o log para mostrar o pedido criado
+    console.log(`Pedido criado com sucesso! ID: ${insertResult.insertId}, Evento ID: ${eventId}, Variação ID: ${variationId}, Total: ${finalTotal}, Status: on-hold`);
+    
+    // Após o pedido ser inserido, adiciona a nota de sistema
+    await queryAsync(
+      'INSERT INTO order_notes (order_id, description, type) VALUES (?, ?, ?)',
+      [insertResult.insertId, 'Pedido criado e aguardando pagamento.', 'system']
     );
 
     // Reduzir quantidade de variation
@@ -207,7 +206,6 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
       addons: validAddons,
       user: userData,
       coupon: couponUsed,
-      notes: notes || null,
       totalValue,
       discount: discountAmount.toFixed(2),
       finalValue: finalTotal,

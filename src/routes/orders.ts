@@ -5,8 +5,8 @@ import { QueryError } from 'mysql2';
 import dotenv from 'dotenv';
 
 // middlewares
-import { checkAuth } from '../middlewares/checkAuth'; // Verificar se o usuário está autenticado
-import { checkRole } from '../middlewares/checkRole'; // Verificar se o usuário tem permissão de admin
+import { checkAuth } from '../middlewares/checkAuth';
+import { checkRole } from '../middlewares/checkRole';
 
 // helpers
 import { formatDateWithHyphen } from '../helpers/dateUtils';
@@ -14,7 +14,10 @@ import { formatDateWithHyphen } from '../helpers/dateUtils';
 dotenv.config();
 const router = express.Router();
 
-// Rota para pegar todos os pedidos
+/**
+ * GET /orders
+ * Lista resumida de pedidos (campos principais)
+ */
 router.get('/orders', checkAuth, checkRole(['admin']), (req: Request, res: Response, next: NextFunction) => {
   db.query(
     `
@@ -22,21 +25,11 @@ router.get('/orders', checkAuth, checkRole(['admin']), (req: Request, res: Respo
         id,
         user_id,
         created_at,
-        updated_at,
         status,
-        event_id,
-        variation_id,
-        addons,
-        reservation_expiry,
-        partial_value,
-        total_value,
-        discount,
         final_value,
-        team_name,
-        coupons_used,
-        notes,
-        user_data
+        team_name
       FROM orders
+      ORDER BY created_at DESC
     `,
     (err: QueryError | null, rows: any[]) => {
       if (err) {
@@ -52,20 +45,9 @@ router.get('/orders', checkAuth, checkRole(['admin']), (req: Request, res: Respo
         id: row.id,
         user_id: row.user_id,
         created_at: formatDateWithHyphen(row.created_at),
-        updated_at: formatDateWithHyphen(row.updated_at),
         status: row.status,
-        event_id: row.event_id,
-        variation_id: row.variation_id,
-        reservation_expiry: formatDateWithHyphen(row.reservation_expiry),
-        partial_value: row.partial_value,
-        total_value: row.total_value,
-        discount: row.discount,
         final_value: row.final_value,
         team_name: row.team_name,
-        notes: row.notes,
-        addons: row.addons ? JSON.parse(row.addons) : [],
-        coupons_used: row.coupons_used ? JSON.parse(row.coupons_used) : [],
-        user_data: row.user_data ? JSON.parse(row.user_data) : {},
       }));
 
       res.json({ orders });

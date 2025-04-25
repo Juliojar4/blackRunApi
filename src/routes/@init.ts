@@ -32,15 +32,16 @@ import createCouponRoute from './createCoupon';
 import editCouponRoute from './editCoupon';
 import deleteCouponRoute from './deleteCoupon';
 
+import ordersRoute from './orders';
+import orderRoute from './order';
 
 import newOrderRoute from './newOrder';
 import editOrderRoute from './editOrder';
 import deleteOrderRoute from './deleteOrder';
 
+import deleteNotesRoute from './deleteNotes';
 
-import ordersRoute from './orders';
-
-
+import teamsRoute from './teams';
 
 dotenv.config();
 const router = express.Router();
@@ -78,13 +79,20 @@ router.use('/', createCouponRoute);
 router.use('/', editCouponRoute);
 router.use('/', deleteCouponRoute);
 
-
 router.use('/', newOrderRoute);
 router.use('/', editOrderRoute);
 router.use('/', deleteOrderRoute);
 
-
 router.use('/', ordersRoute);
+router.use('/', orderRoute);
+
+router.use('/', deleteNotesRoute);
+
+router.use('/', teamsRoute);
+
+
+
+
 
 
 

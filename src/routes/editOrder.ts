@@ -5,19 +5,34 @@ import { checkAuth } from '../middlewares/checkAuth';
 import { checkRole } from '../middlewares/checkRole';
 import { body, validationResult } from 'express-validator';
 import { isValidCPF } from '../helpers/cpfHelper';
+import { sanitizeText } from '../helpers/sanitizeText';
 
 const router = express.Router();
 
+ // Importe o helper
+
 const sanitizeEditOrder = [
+  // Sanitiza variationId, garantindo que seja um inteiro válido
   body('variationId').optional().isInt().withMessage('variationId inválido').toInt(),
-  body('addonIds').optional().isArray().withMessage('addonIds deve ser um array de inteiros'),
-  body('notes').optional().isString().trim().escape(),
-  body('coupon').optional().isString().trim().escape(),
-  body('userData').optional().isObject().withMessage('userData deve ser um objeto'),
+
+  // Sanitiza addonIds, garantindo que seja um array de inteiros
+  body('addonIds').optional().isArray().withMessage('addonIds deve ser um array de inteiros').custom((value) => { if (Array.isArray(value)) { value.forEach((addonId) => { if (!Number.isInteger(addonId)) { throw new Error('Cada addonId deve ser um número inteiro'); } }); } return true; }),
+
+  // Sanitiza o campo coupon, garantindo que seja uma string válida
+  body('coupon').optional().isString().withMessage('O cupom deve ser uma string válida').trim().escape(),
+
+  // Sanitiza userData, verificando que seja um objeto
+  body('userData').optional().isObject().withMessage('userData deve ser um objeto').custom((value) => { if (value) { if (value.cpf && !isValidCPF(value.cpf)) { throw new Error('CPF inválido'); } } return true; }),
+
+  // Sanitiza notePrivate, removendo tags HTML e caracteres especiais
+  body('notePrivate').optional().isString().withMessage('notePrivate deve ser uma string válida').trim().customSanitizer((value) => sanitizeText(value)),
+
+  // Sanitiza noteCustomer, removendo tags HTML e caracteres especiais
+  body('noteCustomer').optional().isString().withMessage('noteCustomer deve ser uma string válida').trim().customSanitizer((value) => sanitizeText(value)),
 ];
 
 router.put(
-  '/edit/order/:id',
+  '/edit/orders/:id',
   checkAuth,
   checkRole(['admin']),
   sanitizeEditOrder,
@@ -26,7 +41,7 @@ router.put(
     if (!errors.isEmpty()) return next(createError(422, { errors: errors.array() }));
 
     const { id } = req.params;
-    const { variationId, addonIds, notes, coupon, userData, status } = req.body;
+    const { variationId, addonIds, coupon, userData, status, notePrivate, noteCustomer } = req.body;
 
     try {
       const [orderResult]: any = await db.promise().query('SELECT * FROM orders WHERE id = ?', [id]);
@@ -57,28 +72,63 @@ router.put(
         }
       }
       
-      // Processa mudanças de status válidas
-      if (status && status !== order.status) {
+        // Processa mudanças de status válidas
+        if (status && status !== order.status) {
+        let statusDescription = '';
+  
         if (status === 'cancelled') {
-          if (order.status === 'paid' || order.status === 'on-hold') {
-            await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['cancelled', id]);
+        if (order.status === 'paid' || order.status === 'on-hold') {
+          await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['cancelled', id]);
+          statusDescription = 'Pedido cancelado';
           } else {
             throw createError(400, 'Não é possível cancelar este pedido no status atual.');
           }
         } else if (status === 'paid') {
-          if (order.status !== 'on-hold') {
-            throw createError(400, 'Só é possível mover um pedido para "paid" a partir de "on-hold".');
-          }
-          await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['paid', id]);
-        } else if (status === 'on-hold') {
-          if (order.status === 'paid' || order.status === 'cancelled') {
-            throw createError(400, 'Não é possível mover um pedido de "paid" ou "cancelled" para "on-hold".');
-          }
-          await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['on-hold', id]);
+         if (order.status !== 'on-hold') {
+           throw createError(400, 'Só é possível mover um pedido para "paid" a partir de "on-hold".');
+           }
+           await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['paid', id]);
+           statusDescription = 'Pedido pago';
+          } else if (status === 'on-hold') {
+           if (order.status === 'paid' || order.status === 'cancelled') {
+             throw createError(400, 'Não é possível mover um pedido de "paid" ou "cancelled" para "on-hold".');
+           }
+           await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['on-hold', id]);
+         statusDescription = 'Pedido colocado em espera';
+         } else if (status === 'refund') {
+         // Permitindo refund apenas a partir de 'cancelled'
+         if (order.status !== 'cancelled') {
+            throw createError(400, 'Só é possível mover um pedido para "refund" a partir de "cancelled".');
+         }
+       await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['refund', id]);
+          statusDescription = 'Pedido reembolsado';
         } else {
-          throw createError(400, 'Status alterado para refund.');
+         throw createError(400, 'Status inválido.');
         }
+
+      // Agora, insere a nota de sistema sobre a mudança de status
+        await db.promise().query(
+         'INSERT INTO order_notes (order_id, description, type) VALUES (?, ?, ?)',
+          [id, statusDescription, 'system']
+       );
       }
+
+      // Se o admin enviou uma nota privada (notePrivate), insere no banco
+      if (notePrivate) {
+        await db.promise().query(
+          'INSERT INTO order_notes (order_id, description, type) VALUES (?, ?, ?)',
+          [id, notePrivate, 'private']  // 'private' é o tipo da nota
+        );
+      }
+
+      // Se o cliente enviou uma nota (noteCustomer), insere no banco
+      if (noteCustomer) {
+        await db.promise().query(
+          'INSERT INTO order_notes (order_id, description, type) VALUES (?, ?, ?)',
+          [id, noteCustomer, 'customer']  // 'customer' é o tipo da nota
+        );
+      }
+
       
 
       if (userData && userData.cpf && !isValidCPF(userData.cpf)) {
@@ -167,7 +217,6 @@ router.put(
         `UPDATE orders SET 
           variation_id = ?, 
           addons = ?, 
-          notes = ?, 
           final_value = ?, 
           total_value = ?, 
           discount = ?, 
@@ -177,7 +226,6 @@ router.put(
         [
           currentVariationId,
           JSON.stringify(updatedAddons),
-          notes || order.notes,
           finalValue.toFixed(2),
           totalValue.toFixed(2),  // Atualizando o total_value aqui também
           discount.toFixed(2),
