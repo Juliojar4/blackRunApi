@@ -9,17 +9,15 @@ const router = express.Router();
 const sanitizeOrderData = [
   // Sanitização do ID do evento
   body('eventId')
-    .optional()
     .isInt()
     .withMessage('ID do evento deve ser um número inteiro.')
-    .toInt(),  // Sanitiza transformando em número inteiro
+    .toInt(),
 
   // Sanitização do ID da variação
   body('variationId')
-    .optional()
     .isInt()
     .withMessage('ID da variação deve ser um número inteiro.')
-    .toInt(),  // Sanitiza transformando em número inteiro
+    .toInt(),
 
   // Sanitização do array de IDs dos addons
   body('addonIds')
@@ -38,15 +36,29 @@ function queryAsync(sql: string, params: any[] = []): Promise<any> {
   return new Promise((resolve, reject) => {
     db.query(sql, params, (err, results) => {
       if (err) return reject(err);
-      resolve(results); // Pode ser OkPacket (INSERT) ou array (SELECT)
+      resolve(results);
     });
   });
 }
 
 router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { eventId, variationId, addonIds, coupon} = req.body;
+    const { eventId, variationId, addonIds, coupon, participantId } = req.body;
     const userId = (req as any).user.id;
+
+    // Verifica se o contato é válido
+    const contactResult = await queryAsync('SELECT * FROM contacts WHERE user_id = ? AND id = ? AND first_name IS NOT NULL AND last_name IS NOT NULL AND cpf IS NOT NULL AND birth_date IS NOT NULL AND gender IS NOT NULL AND phone IS NOT NULL AND email IS NOT NULL AND emergency_contact_name IS NOT NULL AND emergency_contact_phone IS NOT NULL', [userId, participantId]);
+
+    if (contactResult.length === 0) {
+      throw createError(400, 'Contato inválido ou incompleto.');
+    }
+
+    const contact = contactResult[0];
+
+    // Calcular idade
+    const birthDate = new Date(contact.birth_date);
+    const age = new Date().getFullYear() - birthDate.getFullYear();
+    const isSenior = age > 60;
 
     const eventResult = await queryAsync('SELECT * FROM events WHERE id = ? AND status = "publicado"', [eventId]);
     if (eventResult.length === 0) throw createError(404, 'Evento não encontrado ou indisponível.');
@@ -84,41 +96,47 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
       }
     }
 
-    const totalValue = (parseFloat(variation.price) + totalAddonPrice).toFixed(2);
-
-    const userResult = await queryAsync('SELECT first_name, last_name, cpf, email, birth_date FROM users WHERE id = ?', [userId]);
-    const user = userResult[0];
-    const userData = {
-      first_name: user.first_name,
-      last_name: user.last_name,
-      cpf: user.cpf,
-      email: user.email,
-      birth_date: user.birth_date,
-    };
-
+    let totalValue = (parseFloat(variation.price) + totalAddonPrice).toFixed(2);
     let discountAmount = 0;
     let couponUsed: any = null;
 
-    if (coupon) {
+    // Se o participante tem mais de 60 anos, aplicar desconto de 50% na variação
+    if (isSenior) {
+      discountAmount = parseFloat(variation.price) * 0.50;  // Desconto de 50% na variação
+      totalValue = (parseFloat(variation.price) + totalAddonPrice - discountAmount).toFixed(2);  // Atualizar total considerando o desconto
+    
+      couponUsed = {
+        code: '60MAIS',  // Marca que o desconto foi dado por idade
+        discount: '50',
+        type: 'percentage',
+        description: 'Desconto para 60 anos ou mais',  // Uma descrição opcional
+      };
+    } else if (coupon) {
       const couponResult = await queryAsync(
         'SELECT * FROM coupons WHERE code = ? AND status = TRUE AND expiration_date >= NOW() AND (usage_limit IS NULL OR usage_count < usage_limit)',
         [coupon]
       );
       if (couponResult.length === 0) throw createError(400, 'Cupom inválido ou indisponível.');
       const validCoupon = couponResult[0];
-
+    
       if (validCoupon.event_id !== event.id) throw createError(400, 'Cupom não é válido para este evento.');
       if (validCoupon.usage_limit !== null && validCoupon.usage_count >= validCoupon.usage_limit) {
         throw createError(400, 'Limite de uso do cupom atingido.');
       }
 
-      if (validCoupon.discount_type === 'percentage') {
-        discountAmount = parseFloat(totalValue) * (parseFloat(validCoupon.discount_value) / 100);
-      } else if (validCoupon.discount_type === 'fixed') {
-        discountAmount = parseFloat(validCoupon.discount_value);
+      // Se o participante tem mais de 60 anos, não pode aplicar outro cupom de 50% ou maior
+      if (isSenior && validCoupon.discount_type === 'percentage' && parseFloat(validCoupon.discount_value) >= 50) {
+        throw createError(400, 'Você já tem 50% de desconto devido à sua idade. Remova o cupom de desconto para continuar.');
       }
 
-      discountAmount = Math.min(discountAmount, parseFloat(totalValue));
+      // Aplicar o cupom somente na variação
+      if (validCoupon.discount_type === 'percentage') {
+        discountAmount += parseFloat(variation.price) * (parseFloat(validCoupon.discount_value) / 100);
+      } else if (validCoupon.discount_type === 'fixed') {
+        discountAmount += parseFloat(validCoupon.discount_value);
+      }
+
+      discountAmount = Math.min(discountAmount, parseFloat(variation.price)); // Limitar o desconto ao valor da variação
       couponUsed = {
         code: validCoupon.code,
         discount: validCoupon.discount_value,
@@ -130,11 +148,11 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
 
     const finalTotal = (parseFloat(totalValue) - discountAmount).toFixed(2);
     const reservationExpiry = new Date();
-    reservationExpiry.setMinutes(reservationExpiry.getMinutes() + 15); //padrao 15 minutos 1 minuto para teste interno aqui definimos os minutos para voltarmos o estoque caso o cliente nao pague
+    reservationExpiry.setMinutes(reservationExpiry.getMinutes() + 2); // Padrão 2 minutos
 
     // Inserir o pedido
     const insertResult = await queryAsync(
-      'INSERT INTO orders (user_id, event_id, variation_id, partial_value, total_value, final_value, discount, addons, coupons_used, user_data, status, reservation_expiry) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO orders (user_id, event_id, variation_id, partial_value, total_value, final_value, discount, addons, coupons_used, participant_id, status, reservation_expiry) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         userId,
         eventId,
@@ -145,15 +163,14 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
         discountAmount.toFixed(2),
         JSON.stringify(validAddons),
         JSON.stringify(couponUsed || null),
-        JSON.stringify(userData),
+        participantId,  // Usando o participantId do contato
         'on-hold',
         reservationExpiry.toISOString().slice(0, 19).replace('T', ' ')
       ]
     );
 
-    // Adicionando o log para mostrar o pedido criado
     console.log(`Pedido criado com sucesso! ID: ${insertResult.insertId}, Evento ID: ${eventId}, Variação ID: ${variationId}, Total: ${finalTotal}, Status: on-hold`);
-    
+
     // Após o pedido ser inserido, adiciona a nota de sistema
     await queryAsync(
       'INSERT INTO order_notes (order_id, description, type) VALUES (?, ?, ?)',
@@ -171,22 +188,22 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
     // Agendar reversão do estoque caso o pedido não seja pago
     setTimeout(async () => {
       const orderResult = await queryAsync('SELECT status, variation_id, addons FROM orders WHERE id = ?', [insertResult.insertId]);
-    
+
       if (orderResult.length > 0) {
         const order = orderResult[0];
-    
+
         if (order.status === 'on-hold') {
           const variationId = order.variation_id;
           const addons = JSON.parse(order.addons);
-    
+
           console.log(`Voltando estoque do pedido ID: ${insertResult.insertId}. O pedido está "on-hold", revertendo o estoque...`);
-    
+
           await queryAsync('UPDATE variations SET tickets_available = tickets_available + 1 WHERE id = ?', [variationId]);
-    
+
           for (const addonId of addons) {
             await queryAsync('UPDATE addons SET quantity_available = quantity_available + 1 WHERE id = ?', [addonId]);
           }
-    
+
           console.log(`Estoque de variação e addons revertido para o pedido ID: ${insertResult.insertId}`);
         } else if (order.status === 'paid') {
           console.log(`Pedido ID: ${insertResult.insertId} foi pago. Não é necessário voltar o estoque.`);
@@ -197,14 +214,13 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
         }
       }
     }, reservationExpiry.getTime() - Date.now());    
-    
 
     res.status(201).json({
       message: 'Inscrição realizada com sucesso!',
       orderId: insertResult.insertId,
       variation,
       addons: validAddons,
-      user: userData,
+      participant: contact,  // Dados do participante
       coupon: couponUsed,
       totalValue,
       discount: discountAmount.toFixed(2),
@@ -214,5 +230,6 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
     next(err);
   }
 });
+
 
 export default router;

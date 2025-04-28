@@ -52,8 +52,8 @@ const validateAndSanitizeUserEdit = [
   body('email').optional().isEmail().withMessage('Email inválido.').normalizeEmail(), // Normaliza o e-mail
   body('password')
     .optional()
-    .isLength({ min: 6, max: 20 })
-    .withMessage('A senha deve ter entre 6 e 20 caracteres.')
+    .isLength({ min: 8, max: 20 })
+    .withMessage('A senha deve ter entre 8 e 20 caracteres.')
     .matches(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/)
     .withMessage('A senha deve conter letras e números.'),
 

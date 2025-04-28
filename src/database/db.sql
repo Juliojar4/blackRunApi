@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `emergency_contact_phone` VARCHAR(20) DEFAULT NULL,
   `emergency_contact_name` varchar(50) DEFAULT NULL,
   `birth_date` date DEFAULT NULL,
-  `gender` enum('Male','Female','Other','Prefer not to say') DEFAULT NULL,
+  `gender` enum('M','F') DEFAULT NULL,
   `marketing_opt_in` tinyint(1) DEFAULT NULL,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE KEY `email` (`email`) USING BTREE,
@@ -128,6 +128,51 @@ CREATE TABLE IF NOT EXISTS `users` (
   CONSTRAINT `FK_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE contacts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,  -- ID do usuário dono desse contato
+  is_self BOOLEAN NOT NULL DEFAULT FALSE,  -- TRUE para o próprio usuário, FALSE para terceiros
+  first_name VARCHAR(100) NOT NULL,
+  last_name VARCHAR(100) NOT NULL,
+  cpf VARCHAR(11) NOT NULL,  -- CPF não será mais único
+  birth_date DATE,
+  gender ENUM('M', 'F') NOT NULL,
+  phone VARCHAR(20),
+  email VARCHAR(255),
+  emergency_contact_name VARCHAR(100),
+  emergency_contact_phone VARCHAR(20),
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  
+  -- Criando um índice único composto para garantir que o CPF só possa ser marcado como is_self = true uma vez
+  UNIQUE INDEX unique_self_contact ON contacts(cpf, is_self, user_id);-- Isso garante que o mesmo CPF não pode ser usado com is_self = true em mais de um registro
+);
+
+
+
+CREATE TABLE orders (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,        -- Quem comprou o pedido
+  participant_id INT NOT NULL,     -- Quem vai participar do evento
+  event_id INT NOT NULL,
+  variation_id INT NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  status ENUM('on-hold', 'paid', 'cancelled', 'refund') DEFAULT 'on-hold',
+  addons JSON,
+  reservation_expiry DATETIME,
+  partial_value DECIMAL(10, 2) NOT NULL,
+  total_value DECIMAL(10, 2) NOT NULL,
+  discount DECIMAL(10, 2) DEFAULT 0,
+  final_value DECIMAL(10, 2) NOT NULL,
+  team_name VARCHAR(255),
+  coupons_used JSON,
+  FOREIGN KEY (user_id) REFERENCES users(id),
+  FOREIGN KEY (participant_id) REFERENCES contacts(id),
+  FOREIGN KEY (event_id) REFERENCES events(id),
+  FOREIGN KEY (variation_id) REFERENCES variations(id)
+);
 
 CREATE TABLE orders (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -182,7 +227,7 @@ CREATE TABLE coupons (
 
 CREATE TABLE teams (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(255) NOT NULL,
+  name VARCHAR(255) NOT NULL UNIQUE,  -- Tornando o nome único
   owner_id INT NOT NULL,  -- Usuário responsável pela equipe
   manager_name VARCHAR(255) NOT NULL,  -- Nome do responsável
   manager_email VARCHAR(255) NOT NULL,  -- Email do responsável

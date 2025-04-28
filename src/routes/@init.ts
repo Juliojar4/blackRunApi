@@ -8,6 +8,12 @@ import newuserRoute from './newUser';
 import usereditRoute from './userEdit';
 import userroleRoute from './userRole';
 import userdeleteRoute from './userDelete';
+
+import newContactRoute from './newContact';
+import editContactRoute from './editContact';
+import deleteContactRoute from './deleteContact';
+import myContactsRoute from './myContacts';
+
 import neweventRoute from './newEvent';
 import eventseditRoute from './eventsEdit';
 import eventsvariationsRoute from './eventsVariations';
@@ -54,6 +60,12 @@ router.use('/', newuserRoute);
 router.use('/', usereditRoute);
 router.use('/', userroleRoute);
 router.use('/', userdeleteRoute);
+
+router.use('/', newContactRoute);
+router.use('/', editContactRoute);
+router.use('/', deleteContactRoute);
+router.use('/', myContactsRoute);
+
 router.use('/', neweventRoute);
 router.use('/', eventseditRoute);
 router.use('/', eventsvariationsRoute);
