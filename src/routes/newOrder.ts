@@ -50,7 +50,7 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
     const contactResult = await queryAsync('SELECT * FROM contacts WHERE user_id = ? AND id = ? AND first_name IS NOT NULL AND last_name IS NOT NULL AND cpf IS NOT NULL AND birth_date IS NOT NULL AND gender IS NOT NULL AND phone IS NOT NULL AND email IS NOT NULL AND emergency_contact_name IS NOT NULL AND emergency_contact_phone IS NOT NULL', [userId, participantId]);
 
     if (contactResult.length === 0) {
-      throw createError(400, 'Contato inválido ou incompleto.');
+      throw createError(400, 'Contato não existe ou nao pertence ao usuario atual.');
     }
 
     const contact = contactResult[0];

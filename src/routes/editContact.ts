@@ -104,6 +104,12 @@ const validateAndSanitizeEditContact = [
     .isMobilePhone('pt-BR')
     .withMessage('Telefone do contato de emergência inválido.')
     .customSanitizer((value) => sanitizeText(value)),
+
+  body('is_self')
+    .optional()
+    .isBoolean()
+    .withMessage('is_self deve ser verdadeiro ou falso.')
+    .toBoolean(),
 ];
 
 // Rota para editar um contato
@@ -141,18 +147,23 @@ router.put(
       phone,
       email,
       emergency_contact_name,
-      emergency_contact_phone
+      emergency_contact_phone,
+      is_self,
     } = req.body;
+
+    // Verifica se tentou editar is_self sem permissão
+    if (is_self !== undefined && !isAdmin) {
+      return next(createError(403, 'Apenas administradores podem editar o campo "is_self".'));
+    }
 
     try {
       // Se o usuário não for admin, ele só pode editar seu próprio contato
       let checkContactQuery = 'SELECT id, user_id FROM contacts WHERE id = ?';
       let queryParams = [contactId];
 
-      // Adiciona a verificação de user_id se não for admin
       if (!isAdmin) {
         checkContactQuery += ' AND user_id = ?';
-        queryParams.push(userId); // Garante que o contato é do usuário autenticado
+        queryParams.push(userId);
       }
 
       const [checkContact]: any[] = await db.promise().query(checkContactQuery, queryParams);
@@ -163,15 +174,23 @@ router.put(
 
       // Se foi enviado CPF novo, verificar se ele não existe em outro contato
       if (cpf) {
-        const [cpfCheck]: any[] = await db.promise().query(
-          'SELECT id FROM contacts WHERE cpf = ? AND id != ?',
-          [cpf, contactId]
-        );
-
+        let cpfCheckQuery = `
+          SELECT id 
+          FROM contacts 
+          WHERE cpf = ? 
+            AND id != ? 
+            AND user_id = ?
+        `;
+        const queryParams: any[] = [cpf, contactId, userId];
+      
+        const [cpfCheck]: any[] = await db.promise().query(cpfCheckQuery, queryParams);
+      
         if (cpfCheck && cpfCheck.length > 0) {
-          return next(createError(409, 'CPF invalido.'));
+          return next(createError(409, 'Você já possui um contato com esse CPF.'));
         }
       }
+      
+      
 
       // Preparar campos para update
       const updates: string[] = [];
@@ -212,6 +231,10 @@ router.put(
       if (emergency_contact_phone) {
         updates.push('emergency_contact_phone = ?');
         values.push(emergency_contact_phone);
+      }
+      if (is_self !== undefined && isAdmin) {
+        updates.push('is_self = ?');
+        values.push(is_self);
       }
 
       if (updates.length === 0) {

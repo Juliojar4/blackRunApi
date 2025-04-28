@@ -4,25 +4,32 @@ import db from '../database/db';
 import { checkAuth } from '../middlewares/checkAuth';
 import { checkRole } from '../middlewares/checkRole';
 import { body, validationResult } from 'express-validator';
-import { isValidCPF } from '../helpers/cpfHelper';
 import { sanitizeText } from '../helpers/sanitizeText';
 
 const router = express.Router();
 
- // Importe o helper
-
+// Sanitização e validação dos campos
 const sanitizeEditOrder = [
+  // Sanitiza o participant_id, garantindo que seja um inteiro válido
+  body('participant_id').optional().isInt().withMessage('participant_id inválido').toInt(),
+
   // Sanitiza variationId, garantindo que seja um inteiro válido
   body('variationId').optional().isInt().withMessage('variationId inválido').toInt(),
 
   // Sanitiza addonIds, garantindo que seja um array de inteiros
-  body('addonIds').optional().isArray().withMessage('addonIds deve ser um array de inteiros').custom((value) => { if (Array.isArray(value)) { value.forEach((addonId) => { if (!Number.isInteger(addonId)) { throw new Error('Cada addonId deve ser um número inteiro'); } }); } return true; }),
+  body('addonIds').optional().isArray().withMessage('addonIds deve ser um array de inteiros').custom((value) => { 
+    if (Array.isArray(value)) { 
+      value.forEach((addonId) => { 
+        if (!Number.isInteger(addonId)) { 
+          throw new Error('Cada addonId deve ser um número inteiro'); 
+        } 
+      }); 
+    } 
+    return true; 
+  }),
 
   // Sanitiza o campo coupon, garantindo que seja uma string válida
   body('coupon').optional().isString().withMessage('O cupom deve ser uma string válida').trim().escape(),
-
-  // Sanitiza userData, verificando que seja um objeto
-  body('userData').optional().isObject().withMessage('userData deve ser um objeto').custom((value) => { if (value) { if (value.cpf && !isValidCPF(value.cpf)) { throw new Error('CPF inválido'); } } return true; }),
 
   // Sanitiza notePrivate, removendo tags HTML e caracteres especiais
   body('notePrivate').optional().isString().withMessage('notePrivate deve ser uma string válida').trim().customSanitizer((value) => sanitizeText(value)),
@@ -41,7 +48,7 @@ router.put(
     if (!errors.isEmpty()) return next(createError(422, { errors: errors.array() }));
 
     const { id } = req.params;
-    const { variationId, addonIds, coupon, userData, status, notePrivate, noteCustomer } = req.body;
+    const { participant_id, variationId, addonIds, coupon, status, notePrivate, noteCustomer } = req.body;
 
     try {
       const [orderResult]: any = await db.promise().query('SELECT * FROM orders WHERE id = ?', [id]);
@@ -131,11 +138,17 @@ router.put(
 
       
 
-      if (userData && userData.cpf && !isValidCPF(userData.cpf)) {
-        throw createError(400, 'CPF inválido.');
+      // Verificar a idade do participante
+      const [participantResult]: any = await db.promise().query('SELECT * FROM contacts WHERE id = ?', [participant_id]);
+      if (participantResult.length === 0) {
+        throw createError(400, 'Participante não encontrado.');
       }
 
-      let totalValue = 0;  // Valor total inicial
+      const birthDate = participantResult[0].birth_date;
+      const age = new Date().getFullYear() - new Date(birthDate).getFullYear();
+
+      // Processa o valor total, addons, cupom, etc.
+      let totalValue = 0;
       let finalValue = 0;
       let discount = 0;
       let totalAddonPrice = 0;
@@ -147,13 +160,13 @@ router.put(
         .query('SELECT * FROM variations WHERE id = ? AND event_id = ?', [currentVariationId, order.event_id]);
 
       if (variationResult.length === 0 || variationResult[0].tickets_available <= 0) {
-        throw createError(400, 'Variação inválida, indisponível ou não pertence ao evento do pedido.');
+        throw createError(400, 'Variação inválida ou indisponível.');
       }
 
-      // Calcular o total value
+      // Calcular total value (sem addons)
       totalValue += parseFloat(variationResult[0].price);
 
-      // Verificar e adicionar o preço dos addons
+      // Se houver addons, adiciona ao valor total
       const updatedAddons = addonIds || JSON.parse(order.addons || '[]');
       if (updatedAddons.length > 0) {
         for (const addonId of updatedAddons) {
@@ -162,57 +175,50 @@ router.put(
             .query('SELECT * FROM addons WHERE id = ? AND variation_id = ?', [addonId, currentVariationId]);
 
           if (addonResult.length === 0 || addonResult[0].quantity_available <= 0) {
-            throw createError(400, `Addon ${addonId} inválido, esgotado ou não pertence à variação selecionada.`);
+            throw createError(400, `Addon ${addonId} inválido ou esgotado.`);
           }
 
           totalAddonPrice += parseFloat(addonResult[0].price);
         }
       }
 
-      totalValue += totalAddonPrice;
+      finalValue = totalValue + totalAddonPrice; // Não aplica o desconto nos addons
 
-      // Agora calcula o final value considerando o desconto
-      finalValue = totalValue;
-      
-      if (req.body.hasOwnProperty('coupon')) {  // Verifica se o campo "coupon" foi enviado
-        if (coupon === '') {
-          // Remover cupom
-          discount = 0;  // Zera o desconto
-          couponsUsed = null;  // Remove os cupons usados
-        } else {
-          // Aplicar cupom
-          const [couponResult]: any = await db
-            .promise()
-            .query('SELECT * FROM coupons WHERE code = ? AND status = 1', [coupon]);
-      
+      // Se o participante tem mais de 60 anos, aplica desconto de 50% na variação
+      if (age > 60) {
+        discount = totalValue * 0.50; // Desconto de 50% na variação
+        finalValue -= discount; // Aplica o desconto diretamente na variação
+        couponsUsed = JSON.stringify({
+          code: '60MAIS',  // Marca que o desconto foi dado por idade
+          discount: '50',
+          type: 'percentage',
+          description: 'Desconto para 60 anos ou mais',  // Uma descrição opcional
+        }); // Marcar o cupom como usado com código '60mais'
+      } else {
+        // Lógica do cupom (se fornecido)
+        if (coupon) {
+          const [couponResult]: any = await db.promise().query('SELECT * FROM coupons WHERE code = ? AND status = 1', [coupon]);
           if (couponResult.length > 0) {
             const c = couponResult[0];
-      
             if (c.event_id && c.event_id !== order.event_id) {
               throw createError(400, 'Cupom não é válido para este evento.');
             }
-      
+
             if (c.discount_type === 'percentage') {
-              discount = finalValue * (parseFloat(c.discount_value) / 100);
+              discount = totalValue * (parseFloat(c.discount_value) / 100);
             } else {
               discount = parseFloat(c.discount_value);
             }
-      
+
             finalValue -= discount;
             couponsUsed = JSON.stringify({ code: coupon });
           } else {
             throw createError(400, 'Cupom inválido ou indisponível');
           }
         }
-      } else {
-        // Se não enviaram um novo cupom, mantém o anterior
-        discount = parseFloat(order.discount);
-        couponsUsed = order.coupons_used;
-        finalValue -= discount;
       }
-      
 
-      // Atualizar pedido no banco
+      // Atualizar o pedido com todos os valores calculados
       await db.promise().query(
         `UPDATE orders SET 
           variation_id = ?, 
@@ -221,27 +227,25 @@ router.put(
           total_value = ?, 
           discount = ?, 
           coupons_used = ?, 
-          user_data = ? 
-          WHERE id = ?`,
+          participant_id = ? 
+        WHERE id = ?`,
         [
           currentVariationId,
           JSON.stringify(updatedAddons),
           finalValue.toFixed(2),
-          totalValue.toFixed(2),  // Atualizando o total_value aqui também
+          totalValue.toFixed(2),
           discount.toFixed(2),
           couponsUsed,
-          JSON.stringify(userData || JSON.parse(order.user_data)),
+          participant_id || order.participant_id, // Atualiza participant_id se fornecido
           id,
         ]
       );
 
       res.status(200).json({ message: 'Pedido atualizado com sucesso.', orderId: id });
-
     } catch (err) {
       next(err);
     }
   }
 );
-
 
 export default router;

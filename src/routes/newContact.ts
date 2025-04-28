@@ -145,14 +145,14 @@ router.post(
         const [existingSelf]: any[] = await db.promise().query(checkCpfSelfQuery, [cpf]);
 
         if (existingSelf && existingSelf.length > 0) {
-          return next(createError(409, 'Esse CPF já foi registrado por outro usuario.'));
+          return next(createError(409, 'CPF invalido.'));
         }
 
         const checkUserSelfQuery = 'SELECT id FROM contacts WHERE user_id = ? AND is_self = TRUE';
         const [userSelf]: any[] = await db.promise().query(checkUserSelfQuery, [userId]);
 
         if (userSelf && userSelf.length > 0) {
-          return next(createError(409, 'Você já possui um contato registrado como seu.'));
+          return next(createError(409, 'Você já esta cadastrado se precisar edite sua conta.'));
         }
       } else {
         // Verificando se o mesmo CPF já foi registrado como is_self = false para o mesmo usuário
