@@ -16,7 +16,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || "blackrun"; // Usando a var
 // Importando o middleware de erro global
 const errorHandler_1 = require("./middlewares/errorHandler");
 // import htmlRoutes from "./routes/htmlRoutes";
-const _0rotas_1 = __importDefault(require("./routes/0rotas"));
+const _0rotas_1 = __importDefault(require("./routes/@init"));
 const server = (0, express_1.default)();
 server.use((0, cookie_parser_1.default)());
 server.use((0, express_session_1.default)({

@@ -51,17 +51,21 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://127.0.0.1:3000/api/search?term=corrida&tags=teste&date=2025-02-02
+  - url: Http://127.0.0.1:3000/api/search?term=corrida
     name: Barra de Busca
     meta:
       id: req_8c1a533523b44d369b56fc0bedb4fa96
       created: 1744054068512
-      modified: 1744717128435
+      modified: 1744836303425
       isPrivate: false
       sortKey: -1591366399688.9287
     method: GET
     body:
       mimeType: application/json
+      text: >-
+        {
+        	"_comment": "http://127.0.0.1:3000/api/search?term=corrida&tags=teste&date=2025-02-02"
+        }
     headers:
       - id: pair_d57c19a352154cd487b24b2ed9db62fa
         name: Content-Type
@@ -79,7 +83,7 @@ collection:
     meta:
       id: req_fe5b721d6b3c440f9abb50205e765029
       created: 1744056135686
-      modified: 1744722818091
+      modified: 1744897857133
       isPrivate: false
       sortKey: -1591366399768.25
     method: POST
@@ -88,8 +92,8 @@ collection:
       text: |
         {
           "email": "lluispaulop@gmail.com",
-          "password": "l12345678p"
-        	
+          "password": "l12345678@13P12",
+          "_comment": "passwords l12345678p  l12345678P@ teste12345678"
         }
     headers:
       - id: pair_d57c19a352154cd487b24b2ed9db62fa
@@ -108,7 +112,7 @@ collection:
     meta:
       id: req_4b52e1609da64da684f9963bb92e6756
       created: 1744057190306
-      modified: 1744713846656
+      modified: 1744835838000
       isPrivate: false
       sortKey: -1591366399712
     method: POST
@@ -118,8 +122,8 @@ collection:
         {
           "first_name": "Luis",
           "last_name": "Amaral",
-          "email": "1lluispaulop@gmail.com",
-          "password": "l12345678p"
+          "email": "1100lluispaulop@gmail.com",
+          "password": "L12345678p"
         }
     headers:
       - id: pair_d57c19a352154cd487b24b2ed9db62fa
@@ -133,35 +137,12 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api
-    name: Home
-    meta:
-      id: req_14a1ee615f6b4b4fb76493cceda6736b
-      created: 1744057835697
-      modified: 1744058241156
-      isPrivate: false
-      sortKey: -1591366399787
-    method: GET
-    body:
-      mimeType: application/json
-    headers:
-      - id: pair_d57c19a352154cd487b24b2ed9db62fa
-        name: Content-Type
-        value: application/json
-    settings:
-      renderRequestBody: true
-      encodeUrl: true
-      followRedirects: global
-      cookies:
-        send: true
-        store: true
-      rebuildPath: true
-  - url: http://localhost:3000/api/newevent
+  - url: http://localhost:3000/api/newevent/
     name: Cadastrar Evento Completo
     meta:
       id: req_e4991b93e1954a9d9c36ebb8b77d4290
       created: 1744224915184
-      modified: 1744722610356
+      modified: 1744840056503
       isPrivate: false
       sortKey: -1591366399689.3438
     method: POST
@@ -169,16 +150,16 @@ collection:
       mimeType: application/json
       text: >
         {
-          "title": "Desafio das Trilhas",
+          "title": "Desafio das Trilh<>",
         	"status": "publicado",
           "description": "Corrida em trilha com diversos níveis.",
           "highlight_image": "https://site.com/img.jpg",
         	"maximum_capacity": 500,
-          "eventstart_datetime": "2025-10-10T07:00:00",
-          "eventend_datetime": "2025-10-10T12:00:00",
-          "opening_datetime": "2025-08-01T08:00:00",
-          "closing_datetime": "2025-08-09T18:00:00",
-          "location_name": "Parque Natural",
+          "eventstart_datetime": "2025-10-10 12:00:00",
+          "eventend_datetime": "2025-10-14 14:00:00",
+          "opening_datetime": "2025-10-10 12:00:00",
+          "closing_datetime": "2025-10-10 12:00:00",
+          "location_name": "Parque Natural@",
           "address": "Estrada das Trilhas",
           "address_number": "KM 12",
           "address_neighborhood": "Serra Verde",
@@ -188,20 +169,31 @@ collection:
           "organizer_name": "Trail Eventos",
           "organizer_site": "https://traileventos.com",
           "organizer_phone": "(31) 99999-8888",
-          "general_info": "Use tênis apropriado.",
+          "general_info": "Apenas regras válidas. Não use <script> ou @ caracteres especiais!"
+        ,
           "official_photos": ["https://site.com/foto1.jpg", "https://site.com/foto2.jpg"],
           "rules": "É obrigatório o uso de número de peito.",
           "general_notice": "Evite deixar lixo na trilha.",
           "important_notice": "Chegar 1h antes do início.",
           "hide_price": false,
           "visibility": "publico",
-          "sponsors": [
-            {
-              "title": "Montanha Co.",
-              "link": "https://montanha.com",
-              "image": "https://montanha.com/logo.png"
-            }
-          ],
+        "sponsors": [
+          {
+            "title": "Montanha Co.",
+            "link": "https://montanha.com",
+            "image": "https://montanha.com/logo.png"
+          },
+          {
+            "title": "Anunciante 2",
+            "link": "https://anunciante2.com",
+            "image": "https://anunciante2.com/logo.png"
+          }
+        ],
+
+        	  "ads": {
+            "image1": "https://site.com/ads/ad1.jpg",
+            "image2": "https://site.com/ads/ad2.jpg"
+          },
           "ads": {
             "image1": "https://site.com/ads/ad1.jpg",
             "image2": "https://site.com/ads/ad2.jpg"
@@ -221,7 +213,7 @@ collection:
             {
               "title": "Trilha Longa - 10KM",
               "price": 100,
-        			 "tickets_available": 150,
+        			"tickets_available": 150,
               "route_description": "Subidas, terreno irregular.",
               "official_photo": "https://site.com/percurso/10km.jpg"
             }
@@ -240,12 +232,12 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/delevent/8
+  - url: http://localhost:3000/api/deleteevent/71
     name: Deletar Evento Completo
     meta:
       id: req_5ef0a636c45f4782a7431e553919c9b4
       created: 1744226098093
-      modified: 1744716608537
+      modified: 1744895777626
       isPrivate: false
       sortKey: -1591366399688.9531
     method: DELETE
@@ -263,36 +255,36 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/events/edit/1
+  - url: http://localhost:3000/api/events/edit/2
     name: Editar Evento
     meta:
       id: req_fa74c75e897846049f90400c7365fae5
       created: 1744296118220
-      modified: 1744653970533
+      modified: 1744896401872
       isPrivate: false
       sortKey: -1591366399689.1484
     method: PUT
     body:
       mimeType: application/json
-      text: >
+      text: >+
         {
-          "title": "Corrida 1",
+          "title": "Corrida teste@<><>¨&#$%¨#",
           "status": "publicado",
           "description": "Corrida em trilha com diversos níveis.",
           "highlight_image": "https://site.com/img.jpg",
-          "maximum_capacity": 500,
-          "eventstart_datetime": "2025-02-02T07:00:00",
-          "eventend_datetime": "2025-02-02T12:00:00",
-          "opening_datetime": "2025-02-02T08:00:00",
-          "closing_datetime": "2025-02-02T18:00:00",
+          "maximum_capacity": 0,
+          "eventstart_datetime": "2025-02-02 12:00:00",
+          "eventend_datetime": "2025-02-02 12:00:00",
+          "opening_datetime": "2025-02-02 12:00:00",
+          "closing_datetime": "2025-02-02 12:00:00",
           "location_name": "Parque Natural",
           "address": "Estrada das Trilhas",
           "address_number": "KM 12",
           "address_neighborhood": "Serra Verde",
           "city": "Belo Horizonte",
-          "state": "MG",
+          "state": "MG@",
           "country": "Brasil",
-          "organizer_name": "Trail Eventos",
+          "organizer_name": "",
           "organizer_site": "https://traileventos.com",
           "organizer_phone": "(31) 99999-8888",
           "general_info": "Use tênis apropriado.",
@@ -302,22 +294,29 @@ collection:
           "important_notice": "Chegar 1h antes do início.",
           "hide_price": false,
           "visibility": "publico",
-          "sponsors": [
-            {
-              "title": "Montanha Co.",
-              "link": "https://montanha.com",
-              "image": "https://montanha.com/logo.png"
-            }
-          ],
+        	"sponsors": [
+         	 {
+          	  "title": "oi",
+           	 "link": "https://oi.com",
+          	  "image": "https://oi/logo.png"
+         	 },
+        			{
+           	   "title": "tim",
+            	  "link": "https://tim.com",
+            	  "image": "https://tim.com/logo.png"
+           	 }
+         	 ],
           "ads": {
             "image1": "https://site.com/ads/ad1.jpg",
-            "image2": "https://site.com/ads/ad2.jpg"
+            "image2": "https://site.com/ads/ad2.jpg",
+        		"image3": "https://site.com/ads/ad3.jpg"
           },
           "results": {
             "title": "Resultados Gerais",
             "pdf": "https://site.com/resultados.pdf"
           }
         }
+
     headers:
       - id: pair_d57c19a352154cd487b24b2ed9db62fa
         name: Content-Type
@@ -330,12 +329,12 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/event/9
+  - url: http://localhost:3000/api/event/1
     name: Evento Especifico
     meta:
       id: req_9634b19c07cb486aac4940e278a6fd88
       created: 1744296142297
-      modified: 1744722623874
+      modified: 1744896699199
       isPrivate: false
       sortKey: -1591366399688.8555
     method: GET
@@ -404,7 +403,7 @@ collection:
     meta:
       id: req_12de1c33f7dd4f128df24fff4e7f92bf
       created: 1744381744239
-      modified: 1744662081279
+      modified: 1744833759259
       isPrivate: false
       sortKey: -1591366399705.75
     method: PUT
@@ -412,23 +411,9 @@ collection:
       mimeType: application/json
       text: |
         {
-          "first_name": "Luis12",
-          "last_name": "Amaral",
-          "email": "2lluispaulop@gmail.com",
-          "password": "senha123",
-          "address": "Rua X, 123",
-          "house_number": 123,
-          "neighborhood": "Centro",
-          "postal_code": "12345-678",
-          "city": "Cidade Exemplo",
-          "state": "EX",
-          "country": "Brasil",
-          "phone": 1234567890,
-          "emergency_contact_phone": 9876543210,
-          "emergency_contact_name": "Maria Amaral",
-          "birth_date": "1990-01-01",
-          "gender": "Male",
-          "marketing_opt_in": 1
+
+          "phone": 1599113133
+
         }
     headers:
       - id: pair_d57c19a352154cd487b24b2ed9db62fa
@@ -447,7 +432,7 @@ collection:
     meta:
       id: req_c0ac383ef7404fb992f50d08a480ef34
       created: 1744384330489
-      modified: 1744714788765
+      modified: 1744894649142
       isPrivate: false
       sortKey: -1591366399702.625
     method: PUT
@@ -469,12 +454,12 @@ collection:
         send: true
         store: true
       rebuildPath: true
-  - url: http://localhost:3000/api/user/delete/1
+  - url: http://localhost:3000/api/user/delete/3
     name: Apagar Usuario
     meta:
       id: req_f4cb6b5087374d0b8083de4b76e9ba75
       created: 1744632279960
-      modified: 1744663958468
+      modified: 1744834173019
       isPrivate: false
       sortKey: -1591366399695.9844
     method: DELETE
@@ -497,7 +482,7 @@ collection:
     meta:
       id: req_37a9082e25664cde9016f9a56e1cb431
       created: 1744649198840
-      modified: 1744715367387
+      modified: 1744895468021
       isPrivate: false
       sortKey: -1591366399689.0508
     method: PUT
@@ -509,16 +494,16 @@ collection:
           "variations": [
             {
               "id": 13,
-              "title": "Trilha Curta - 155KM",
-              "price": 100,
+              "title": "teste1",
+              "price": 50,
               "route_description": "Trilha leve, terreno plano.",
               "official_photo": "https://site.com/percurso/5km.jpg",
               "tickets_available": 1200
             },
             {
               "id": 14,
-              "title": "Trilha Longa - 150KM",
-              "price": 100,
+              "title": "teste2",
+              "price": 10,
               "route_description": "Subidas, terreno irregular.",
               "official_photo": "https://site.com/percurso/10km.jpg",
               "tickets_available": 1150
@@ -542,7 +527,7 @@ collection:
     meta:
       id: req_930abfd3529044f3ab39d090dbcaf0d5
       created: 1744649216880
-      modified: 1744716165638
+      modified: 1744822061822
       isPrivate: false
       sortKey: -1591366399689.002
     method: PUT
@@ -553,15 +538,15 @@ collection:
           "tags": [
             {
               "tagId": 19,
-              "newName": "teste"
+              "newName": "teste111@"
             },
             {
               "tagId": 20,
-              "newName": "teste 2"
+              "newName": "teste 222"
             },
         		{
               "tagId": 21,
-              "newName": "teste 3"
+              "newName": "teste 333"
             }
           ]
         }
@@ -613,7 +598,7 @@ collection:
     meta:
       id: req_018c2172302c43e696a9c9d9e134ae02
       created: 1744722452201
-      modified: 1744723230863
+      modified: 1744897309859
       isPrivate: false
       sortKey: -1591366399538.8555
     method: POST
@@ -621,9 +606,110 @@ collection:
       mimeType: application/json
       text: |
         {
-          "event_id": 9,
+          "event_id": 70,
           "result_title": "Resultados da Corrida - 2024",
           "pdf_link": "https://example.com/resultados-corrida-2024.pdf"
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/event/sponsors/1
+    name: Patrocinadores de um Evento Especifico
+    meta:
+      id: req_b461128b32f94fc49bd0cb2fc1bcb58a
+      created: 1744724399478
+      modified: 1744725434436
+      isPrivate: false
+      sortKey: -1591366399438.8555
+    method: GET
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/event/ads/1
+    name: Anuncios de um Evento Especifico
+    meta:
+      id: req_771150411ccf47a19d018df4d556351f
+      created: 1744724564261
+      modified: 1744724572364
+      isPrivate: false
+      sortKey: -1591366399388.8555
+    method: GET
+    body:
+      mimeType: application/json
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/forgot-password
+    name: Esqueci a senha mandar email recuperacao
+    meta:
+      id: req_58dfef9346d64cadaca853d7c37f0367
+      created: 1744726880337
+      modified: 1744741542850
+      isPrivate: false
+      sortKey: -1591366399288.8555
+    method: POST
+    body:
+      mimeType: application/json
+      text: |
+        {
+          "email": "lluispaulop@gmail.com"
+        }
+    headers:
+      - id: pair_d57c19a352154cd487b24b2ed9db62fa
+        name: Content-Type
+        value: application/json
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: http://localhost:3000/api/reset-password
+    name: Esqueci a senha manda a nova senha e o token de recuperacao
+    meta:
+      id: req_c77c725299c44979ab768952d7750150
+      created: 1744729736961
+      modified: 1744897840397
+      isPrivate: false
+      sortKey: -1591366399238.8555
+    method: POST
+    body:
+      mimeType: application/json
+      text: >
+        {
+          "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwiZW1haWwiOiJsbHVpc3BhdWxvcEBnbWFpbC5jb20iLCJ0eXBlIjoicmVzZXRfcGFzc3dvcmQiLCJpYXQiOjE3NDQ4OTc4MDcsImV4cCI6MTc0NDkwMTQwN30.r9LDxdzzKjPEbrW80erDmkREhJWuu4FhiULV9PioYcg",
+          "newPassword": "l12345678@13P12"
         }
     headers:
       - id: pair_d57c19a352154cd487b24b2ed9db62fa
@@ -642,28 +728,28 @@ cookieJar:
   meta:
     id: jar_2d4465a6b1674f5b8d78b80f311eb135
     created: 1591105644259
-    modified: 1744722819378
+    modified: 1744899211956
   cookies:
     - key: connect.sid
-      value: s%3AYVDp_LHIAbLOwMuelCO8C_vMXhhFXXSc.VKkb0yytXUf%2FKbGDGQvbLVe7UEMcOSrnsCsq2ER0%2FH4
+      value: s%3AkI9Yf6bj4ZNgBO67hvC3QiQVs8-Gb2IB.Beet6Q8YOlrmt1PHxToM5lg7nip8spgcvtlu%2BazyzeU
       domain: localhost
       path: /
       httpOnly: true
       hostOnly: true
       creation: 2025-04-07T20:03:12.171Z
-      lastAccessed: 2025-04-15T13:13:39.378Z
-      id: 545f0fab-2817-49f3-9d4f-72ac350e11ad
+      lastAccessed: 2025-04-16T18:12:34.982Z
+      id: 97cb224d-f9bc-4bd2-be6d-ac9c6f5e4d71
     - key: token
-      value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwibmFtZSI6Ikx1aXMiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3NDQ3MjI4MTksImV4cCI6MTc0NDgwOTIxOX0.i_lKHS0G3_DzH3Rq9M1OJU-72TdwGwQYkRmpN2sfd1Q
-      maxAge: 86400
+      value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwibmFtZSI6Ikx1aXMiLCJyb2xlIjoiYWRtaW4iLCJ0eXBlIjoid2ViX2xvZ2luIiwiaWF0IjoxNzQ0ODk5MjExLCJleHAiOjE3NTI2NzUyMTF9.UgA2SGRe6iqXYNJLOXTB1NsqeeiqNj5zotIEZQEZaFM
+      maxAge: 7776000
       domain: localhost
       path: /
       httpOnly: true
       hostOnly: true
       creation: 2025-04-09T16:50:41.962Z
-      lastAccessed: 2025-04-15T13:13:39.378Z
+      lastAccessed: 2025-04-17T14:13:31.956Z
       sameSite: strict
-      id: 44ec7ccc-0dd0-4500-a4e7-ce47752611a6
+      id: 9431d0be-4a07-4940-a749-b34dc8af3a06
 environments:
   name: Base Environment
   meta:

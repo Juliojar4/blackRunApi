@@ -6,14 +6,13 @@
 
 // module.exports = db
 
-import mysql from "mysql2"
+import mysql from 'mysql2';
 
 const db = mysql.createPool({
-    host: "127.0.0.1",
-    user: "root",
-    password: "",
-    database: "blackrun"
-})
+  host: '127.0.0.1',
+  user: 'root',
+  password: '',
+  database: 'blackrun',
+});
 
-export default db
-
+export default db;
