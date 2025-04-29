@@ -131,7 +131,6 @@ CREATE TABLE IF NOT EXISTS `users` (
 CREATE TABLE contacts (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,  -- ID do usuário dono desse contato
-  is_self BOOLEAN NOT NULL DEFAULT FALSE,  -- TRUE para o próprio usuário, FALSE para terceiros
   first_name VARCHAR(100) NOT NULL,
   last_name VARCHAR(100) NOT NULL,
   cpf VARCHAR(11) NOT NULL,  -- CPF não será mais único
@@ -144,57 +143,58 @@ CREATE TABLE contacts (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  
+  );
+
+
+
   -- Criando um índice único composto para garantir que o CPF só possa ser marcado como is_self = true uma vez
+  is_self BOOLEAN NOT NULL DEFAULT FALSE,  -- TRUE para o próprio usuário, FALSE para terceiros
   UNIQUE INDEX unique_self_contact ON contacts(cpf, is_self, user_id);-- Isso garante que o mesmo CPF não pode ser usado com is_self = true em mais de um registro
-);
+
 
 
 
 CREATE TABLE orders (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,        -- Quem comprou o pedido
-  participant_id INT NOT NULL,     -- Quem vai participar do evento
+  contact_id INT NULL,    -- contato inscrito no evento
   event_id INT NOT NULL,
   variation_id INT NOT NULL,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   status ENUM('on-hold', 'paid', 'cancelled', 'refund') DEFAULT 'on-hold',
   addons JSON,
+  stock_reverted BOOLEAN DEFAULT FALSE,
   reservation_expiry DATETIME,
   partial_value DECIMAL(10, 2) NOT NULL,
   total_value DECIMAL(10, 2) NOT NULL,
   discount DECIMAL(10, 2) DEFAULT 0,
   final_value DECIMAL(10, 2) NOT NULL,
   team_name VARCHAR(255),
-  coupons_used JSON,
+  discounts_applied JSON,
   FOREIGN KEY (user_id) REFERENCES users(id),
-  FOREIGN KEY (participant_id) REFERENCES contacts(id),
+  FOREIGN KEY (contact_id) REFERENCES contacts(id),
   FOREIGN KEY (event_id) REFERENCES events(id),
   FOREIGN KEY (variation_id) REFERENCES variations(id)
 );
 
-CREATE TABLE orders (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  user_id INT NOT NULL, -- ID do usuário que fez o pedido (pode ser útil para associar o dono do pedido)
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  status ENUM('on-hold', 'paid', 'cancelled', 'refund') DEFAULT 'on-hold',
-  event_id INT NOT NULL, -- ID do evento
-  variation_id INT NOT NULL, -- ID da modalidade (variação do evento)
-  addons JSON, -- Lista dos addons escolhidos (array de objetos)
-  reservation_expiry DATETIME,
-  partial_value DECIMAL(10, 2) NOT NULL, -- Valor parcial (valor do produto)
-  total_value DECIMAL(10, 2) NOT NULL, -- Valor total (soma total + addons)
-  discount DECIMAL(10, 2) DEFAULT 0, -- Valor do desconto aplicado
-  final_value DECIMAL(10, 2) NOT NULL, -- Valor final (após o desconto)
-  team_name VARCHAR(255), -- Nome da equipe, se houver
-  coupons_used JSON, -- Cupons usados no pedido (array de objetos)
-  user_data JSON, -- Dados do inscrito como um JSON (nome, cpf, nascimento, etc)
-  FOREIGN KEY (user_id) REFERENCES users(id), -- Associa o pedido ao usuário
-  FOREIGN KEY (event_id) REFERENCES events(id), -- Associa o pedido ao evento
-  FOREIGN KEY (variation_id) REFERENCES variations(id) -- Associa o pedido à variação do evento
+CREATE TABLE order_meta (
+  id INT AUTO_INCREMENT PRIMARY KEY,          -- ID da meta
+  order_id INT NOT NULL,                      -- Referência ao pedido (foreign key)
+  first_name VARCHAR(255),                    -- Nome do participante
+  last_name VARCHAR(255),                     -- Sobrenome do participante
+  cpf VARCHAR(20),                            -- CPF do participante
+  birth_date DATE,                            -- Data de nascimento
+  gender VARCHAR(10),                         -- Sexo do participante
+  phone VARCHAR(15),                          -- Celular do participante
+  email VARCHAR(255),                         -- Email do participante
+  emergency_contact_name VARCHAR(255),        -- Nome do contato de emergência
+  emergency_contact_phone VARCHAR(15),        -- Celular do contato de emergência
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP, -- Data de criação
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, -- Data de atualização
+  FOREIGN KEY (order_id) REFERENCES orders(id)  -- Chave estrangeira que referencia a tabela orders
 );
+
 
 CREATE TABLE order_notes (
   id INT AUTO_INCREMENT PRIMARY KEY,

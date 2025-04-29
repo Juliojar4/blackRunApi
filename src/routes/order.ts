@@ -56,7 +56,7 @@ router.get('/orders/:id', checkAuth, checkRole(['admin']), (req: Request, res: R
         final_value: row.final_value,
         team_name: row.team_name,
         addons: row.addons ? JSON.parse(row.addons) : [],
-        coupons_used: row.coupons_used ? JSON.parse(row.coupons_used) : [],
+        discounts_applied: row.discounts_applied ? JSON.parse(row.discounts_applied) : [],
         user_data: row.user_data ? JSON.parse(row.user_data) : {},
       };
 

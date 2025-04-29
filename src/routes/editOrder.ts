@@ -152,7 +152,7 @@ router.put(
       let finalValue = 0;
       let discount = 0;
       let totalAddonPrice = 0;
-      let couponsUsed = order.coupons_used;
+      let couponsUsed = order.discounts_applied;
 
       const currentVariationId = variationId || order.variation_id;
       const [variationResult]: any = await db
@@ -226,7 +226,7 @@ router.put(
           final_value = ?, 
           total_value = ?, 
           discount = ?, 
-          coupons_used = ?, 
+          discounts_applied = ?, 
           participant_id = ? 
         WHERE id = ?`,
         [

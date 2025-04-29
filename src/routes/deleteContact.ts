@@ -39,7 +39,7 @@ router.delete(
 
       if (orderResults && orderResults.length > 0) {
         const orderId = orderResults[0].id;  // Supondo que a coluna de ID do pedido seja 'id'
-        return next(createError(409, `Não é possível deletar o contato porque ele está associado ao pedido ID ${orderId}. Por favor, verifique se o contato está em uso em outro registro.`));
+        return next(createError(409, `Não é possível deletar o contato porque ele está associado ao pedido ID ${orderId}.`));
       }
 
       // Tentar deletar o contato
