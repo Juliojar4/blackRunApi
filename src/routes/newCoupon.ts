@@ -43,7 +43,7 @@ const validateCouponInput = [
 ];
 
 router.post(
-  '/create-coupon',
+  '/new-coupon',
   checkAuth,
   checkRole(['admin', 'events_owner']),
   validateCouponInput,

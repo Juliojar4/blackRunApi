@@ -4,31 +4,38 @@ import db from '../database/db';
 import { checkAuth } from '../middlewares/checkAuth';
 import { checkRole } from '../middlewares/checkRole';
 import { body, validationResult } from 'express-validator';
-import { isValidCPF } from '../helpers/cpfHelper';
 import { sanitizeText } from '../helpers/sanitizeText';
 
 const router = express.Router();
 
- // Importe o helper
 
+// Validação e sanitização
 const sanitizeEditOrder = [
-  // Sanitiza variationId, garantindo que seja um inteiro válido
   body('variationId').optional().isInt().withMessage('variationId inválido').toInt(),
-
-  // Sanitiza addonIds, garantindo que seja um array de inteiros
-  body('addonIds').optional().isArray().withMessage('addonIds deve ser um array de inteiros').custom((value) => { if (Array.isArray(value)) { value.forEach((addonId) => { if (!Number.isInteger(addonId)) { throw new Error('Cada addonId deve ser um número inteiro'); } }); } return true; }),
-
-  // Sanitiza o campo coupon, garantindo que seja uma string válida
+  body('addonIds').optional().isArray().withMessage('addonIds deve ser um array de inteiros').custom((value) => {
+    if (Array.isArray(value)) {
+      value.forEach((addonId) => {
+        if (!Number.isInteger(addonId)) {
+          throw new Error('Cada addonId deve ser um número inteiro');
+        }
+      });
+    }
+    return true;
+  }),
   body('coupon').optional().isString().withMessage('O cupom deve ser uma string válida').trim().escape(),
-
-  // Sanitiza userData, verificando que seja um objeto
-  body('userData').optional().isObject().withMessage('userData deve ser um objeto').custom((value) => { if (value) { if (value.cpf && !isValidCPF(value.cpf)) { throw new Error('CPF inválido'); } } return true; }),
-
-  // Sanitiza notePrivate, removendo tags HTML e caracteres especiais
   body('notePrivate').optional().isString().withMessage('notePrivate deve ser uma string válida').trim().customSanitizer((value) => sanitizeText(value)),
-
-  // Sanitiza noteCustomer, removendo tags HTML e caracteres especiais
   body('noteCustomer').optional().isString().withMessage('noteCustomer deve ser uma string válida').trim().customSanitizer((value) => sanitizeText(value)),
+
+  body('first_name').optional().isString().withMessage('Nome inválido').trim().escape(),
+  body('last_name').optional().isString().withMessage('Sobrenome inválido').trim().escape(),
+  body('cpf').optional().isString().withMessage('CPF inválido').trim(),
+  body('birth_date').optional().isISO8601().withMessage('Data de nascimento inválida'),
+  body('gender').optional().isIn(['masculino', 'feminino', 'outro']).withMessage('Gênero inválido'),
+  body('phone').optional().isString().withMessage('Telefone inválido').trim(),
+  body('email').optional().isEmail().withMessage('Email inválido').normalizeEmail(),
+  body('emergency_contact_name').optional().isString().trim(),
+  body('emergency_contact_phone').optional().isString().trim(),
+  
 ];
 
 router.put(
@@ -41,7 +48,7 @@ router.put(
     if (!errors.isEmpty()) return next(createError(422, { errors: errors.array() }));
 
     const { id } = req.params;
-    const { variationId, addonIds, coupon, userData, status, notePrivate, noteCustomer } = req.body;
+    const { variationId, addonIds, coupon, status, notePrivate, noteCustomer } = req.body;
 
     try {
       const [orderResult]: any = await db.promise().query('SELECT * FROM orders WHERE id = ?', [id]);
@@ -52,94 +59,192 @@ router.put(
       if (order.status === 'refund') {
         throw createError(400, 'Pedidos com status "refund" não podem ser editados.');
       }
-      
+
       if (order.status === 'cancelled') {
         const keys = Object.keys(req.body).filter(key => key !== 'status');
-        
         if (status === 'refund' && keys.length === 0) {
-          // Só permite alterar para "refund" e mais nada
           await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['refund', id]);
         } else {
-          // Bloqueia qualquer outra tentativa de edição
           throw createError(400, 'Pedidos com status "cancelled" só podem ser alterados para "refund", e sem alterar outros campos.');
         }
       }
-      
+
       if (order.status === 'paid') {
-        // Permite edição, mas só aceita alteração de status para "cancelled" (ou nenhuma mudança)
         if (status && status !== 'cancelled' && status !== 'paid') {
           throw createError(400, 'Pedidos com status "paid" só podem ser cancelados ou mantidos como "paid".');
         }
       }
-      
-        // Processa mudanças de status válidas
-        if (status && status !== order.status) {
+
+      if (status && status !== order.status) {
         let statusDescription = '';
-  
+
         if (status === 'cancelled') {
-        if (order.status === 'paid' || order.status === 'on-hold') {
-          await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['cancelled', id]);
-          statusDescription = 'Pedido cancelado';
+          if (order.status === 'paid' || order.status === 'on-hold') {
+            if (order.status === 'paid' || !order.stock_reverted) {
+              // Devolver variação
+              await db.promise().query(
+                'UPDATE variations SET tickets_available = tickets_available + 1 WHERE id = ?',
+                [order.variation_id]
+              );
+        
+              // Devolver addons
+              const addons = JSON.parse(order.addons || '[]');
+              for (const addonId of addons) {
+                await db.promise().query(
+                  'UPDATE addons SET quantity_available = quantity_available + 1 WHERE id = ?',
+                  [addonId]
+                );
+              }
+        
+              // Marca stock_reverted como TRUE
+              await db.promise().query(
+                'UPDATE orders SET stock_reverted = TRUE WHERE id = ?',
+                [id]
+              );
+            }
+        
+            // Atualiza o status para "cancelled", independente de o estoque ter sido revertido ou não
+            await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['cancelled', id]);
+            statusDescription = 'Pedido cancelado';
+        
           } else {
             throw createError(400, 'Não é possível cancelar este pedido no status atual.');
           }
-        } else if (status === 'paid') {
-         if (order.status !== 'on-hold') {
-           throw createError(400, 'Só é possível mover um pedido para "paid" a partir de "on-hold".');
-           }
-           await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['paid', id]);
-           statusDescription = 'Pedido pago';
-          } else if (status === 'on-hold') {
-           if (order.status === 'paid' || order.status === 'cancelled') {
-             throw createError(400, 'Não é possível mover um pedido de "paid" ou "cancelled" para "on-hold".');
-           }
-           await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['on-hold', id]);
-         statusDescription = 'Pedido colocado em espera';
-         } else if (status === 'refund') {
-         // Permitindo refund apenas a partir de 'cancelled'
-         if (order.status !== 'cancelled') {
+        }
+        
+        
+        else if (status === 'paid') {
+          if (order.status !== 'on-hold') {
+            throw createError(400, 'Só é possível mover um pedido para "paid" a partir de "on-hold".');
+          }
+        
+          if (order.stock_reverted) {
+            // Se o estoque foi revertido (pedido cancelado antes), agora precisa descontar novamente
+            await db.promise().query(
+              'UPDATE variations SET tickets_available = tickets_available - 1 WHERE id = ?',
+              [order.variation_id]
+            );
+        
+            const addons = JSON.parse(order.addons || '[]');
+            for (const addonId of addons) {
+              await db.promise().query(
+                'UPDATE addons SET quantity_available = quantity_available - 1 WHERE id = ?',
+                [addonId]
+              );
+            }
+          }
+        
+          // Sempre marcar como stock_reverted = 1 para indicar que já foi tratado (evita reprocessamento por scripts externos)
+          await db.promise().query(
+            'UPDATE orders SET stock_reverted = TRUE WHERE id = ?',
+            [id]
+          );
+        
+          // Atualizar status para paid
+          await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['paid', id]);
+          statusDescription = 'Pedido pago';
+
+        } else if (status === 'on-hold') {
+          if (order.status === 'paid' || order.status === 'cancelled') {
+            throw createError(400, 'Não é possível mover um pedido de "paid" ou "cancelled" para "on-hold".');
+          }
+          await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['on-hold', id]);
+          statusDescription = 'Pedido colocado em espera';
+        } else if (status === 'refund') {
+          if (order.status !== 'cancelled') {
             throw createError(400, 'Só é possível mover um pedido para "refund" a partir de "cancelled".');
-         }
-       await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['refund', id]);
+          }
+          await db.promise().query('UPDATE orders SET status = ? WHERE id = ?', ['refund', id]);
           statusDescription = 'Pedido reembolsado';
         } else {
-         throw createError(400, 'Status inválido.');
+          throw createError(400, 'Status inválido.');
         }
 
-      // Agora, insere a nota de sistema sobre a mudança de status
-        await db.promise().query(
-         'INSERT INTO order_notes (order_id, description, type) VALUES (?, ?, ?)',
-          [id, statusDescription, 'system']
-       );
-      }
-
-      // Se o admin enviou uma nota privada (notePrivate), insere no banco
-      if (notePrivate) {
         await db.promise().query(
           'INSERT INTO order_notes (order_id, description, type) VALUES (?, ?, ?)',
-          [id, notePrivate, 'private']  // 'private' é o tipo da nota
+          [id, statusDescription, 'system']
         );
       }
 
-      // Se o cliente enviou uma nota (noteCustomer), insere no banco
+      if (notePrivate) {
+        await db.promise().query(
+          'INSERT INTO order_notes (order_id, description, type) VALUES (?, ?, ?)',
+          [id, notePrivate, 'private']
+        );
+      }
+
       if (noteCustomer) {
         await db.promise().query(
           'INSERT INTO order_notes (order_id, description, type) VALUES (?, ?, ?)',
-          [id, noteCustomer, 'customer']  // 'customer' é o tipo da nota
+          [id, noteCustomer, 'customer']
         );
       }
 
       
+      // editar order_meta
+      const metaFieldMap = {
+        firstName: 'first_name',
+        lastName: 'last_name',
+        cpf: 'cpf',
+        birthDate: 'birth_date',
+        gender: 'gender',
+        phone: 'phone',
+        email: 'email',
+        emergencyContactName: 'emergency_contact_name',
+        emergencyContactPhone: 'emergency_contact_phone',
+     };
+     
+     // Lista de colunas válidas (as colunas que podem ser usadas no banco de dados)
+     const allowedColumns = [
+        'first_name',
+        'last_name',
+        'cpf',
+        'birth_date',
+        'gender',
+        'phone',
+        'email',
+        'emergency_contact_name',
+        'emergency_contact_phone',
+     ];
+     
+     // Loop para atualizar o banco
+     for (const [reqKey, dbColumn] of Object.entries(metaFieldMap)) {
+        if (req.body[reqKey]) {
+           // Verifica se a coluna é permitida
+           if (allowedColumns.includes(dbColumn)) {
+              await db.promise().query(
+                 'UPDATE order_meta SET ?? = ? WHERE order_id = ?',
+                 [dbColumn, req.body[reqKey], id]
+              );
+           } else {
+              // Caso a coluna não seja permitida
+              throw createError(400, `A coluna ${dbColumn} não pode ser atualizada.`);
+           }
+        }
+     }
+     
+      
+      
 
-      if (userData && userData.cpf && !isValidCPF(userData.cpf)) {
-        throw createError(400, 'CPF inválido.');
+      // 🔍 Buscar data de nascimento em order_meta
+      const [metaResult]: any = await db.promise().query('SELECT birth_date FROM order_meta WHERE order_id = ?', [id]);
+      if (metaResult.length === 0 || !metaResult[0].birth_date) {
+        throw createError(400, 'Data de nascimento não encontrada para este pedido.');
       }
 
-      let totalValue = 0;  // Valor total inicial
+      const birthDate = metaResult[0].birth_date;
+      const birth = new Date(birthDate);
+      const today = new Date();
+      let age = today.getFullYear() - birth.getFullYear();
+      const m = today.getMonth() - birth.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+
+      // 🧮 Cálculo de valores
+      let totalValue = 0;
       let finalValue = 0;
       let discount = 0;
       let totalAddonPrice = 0;
-      let couponsUsed = order.coupons_used;
+      let couponsUsed = order.discounts_applied;
 
       const currentVariationId = variationId || order.variation_id;
       const [variationResult]: any = await db
@@ -147,13 +252,11 @@ router.put(
         .query('SELECT * FROM variations WHERE id = ? AND event_id = ?', [currentVariationId, order.event_id]);
 
       if (variationResult.length === 0 || variationResult[0].tickets_available <= 0) {
-        throw createError(400, 'Variação inválida, indisponível ou não pertence ao evento do pedido.');
+        throw createError(400, 'Variação inválida ou indisponível.');
       }
 
-      // Calcular o total value
       totalValue += parseFloat(variationResult[0].price);
 
-      // Verificar e adicionar o preço dos addons
       const updatedAddons = addonIds || JSON.parse(order.addons || '[]');
       if (updatedAddons.length > 0) {
         for (const addonId of updatedAddons) {
@@ -162,57 +265,47 @@ router.put(
             .query('SELECT * FROM addons WHERE id = ? AND variation_id = ?', [addonId, currentVariationId]);
 
           if (addonResult.length === 0 || addonResult[0].quantity_available <= 0) {
-            throw createError(400, `Addon ${addonId} inválido, esgotado ou não pertence à variação selecionada.`);
+            throw createError(400, `Addon ${addonId} inválido ou esgotado.`);
           }
 
           totalAddonPrice += parseFloat(addonResult[0].price);
         }
       }
 
-      totalValue += totalAddonPrice;
+      finalValue = totalValue + totalAddonPrice;
 
-      // Agora calcula o final value considerando o desconto
-      finalValue = totalValue;
-      
-      if (req.body.hasOwnProperty('coupon')) {  // Verifica se o campo "coupon" foi enviado
-        if (coupon === '') {
-          // Remover cupom
-          discount = 0;  // Zera o desconto
-          couponsUsed = null;  // Remove os cupons usados
-        } else {
-          // Aplicar cupom
-          const [couponResult]: any = await db
-            .promise()
-            .query('SELECT * FROM coupons WHERE code = ? AND status = 1', [coupon]);
-      
+      if (age > 60) {
+        discount = totalValue * 0.50;
+        finalValue -= discount;
+        couponsUsed = JSON.stringify({
+          code: '60MAIS',
+          discount: '50',
+          type: 'percentage',
+          description: 'Desconto para 60 anos ou mais',
+        });
+      } else {
+        if (coupon) {
+          const [couponResult]: any = await db.promise().query('SELECT * FROM coupons WHERE code = ? AND status = 1', [coupon]);
           if (couponResult.length > 0) {
             const c = couponResult[0];
-      
             if (c.event_id && c.event_id !== order.event_id) {
               throw createError(400, 'Cupom não é válido para este evento.');
             }
-      
+
             if (c.discount_type === 'percentage') {
-              discount = finalValue * (parseFloat(c.discount_value) / 100);
+              discount = totalValue * (parseFloat(c.discount_value) / 100);
             } else {
               discount = parseFloat(c.discount_value);
             }
-      
+
             finalValue -= discount;
             couponsUsed = JSON.stringify({ code: coupon });
           } else {
             throw createError(400, 'Cupom inválido ou indisponível');
           }
         }
-      } else {
-        // Se não enviaram um novo cupom, mantém o anterior
-        discount = parseFloat(order.discount);
-        couponsUsed = order.coupons_used;
-        finalValue -= discount;
       }
-      
 
-      // Atualizar pedido no banco
       await db.promise().query(
         `UPDATE orders SET 
           variation_id = ?, 
@@ -220,23 +313,22 @@ router.put(
           final_value = ?, 
           total_value = ?, 
           discount = ?, 
-          coupons_used = ?, 
-          user_data = ? 
-          WHERE id = ?`,
+          discounts_applied = ?
+        WHERE id = ?`,
         [
           currentVariationId,
           JSON.stringify(updatedAddons),
           finalValue.toFixed(2),
-          totalValue.toFixed(2),  // Atualizando o total_value aqui também
+          totalValue.toFixed(2),
           discount.toFixed(2),
           couponsUsed,
-          JSON.stringify(userData || JSON.parse(order.user_data)),
           id,
         ]
       );
 
-      res.status(200).json({ message: 'Pedido atualizado com sucesso.', orderId: id });
 
+
+      res.status(200).json({ message: 'Pedido atualizado com sucesso.', orderId: id });
     } catch (err) {
       next(err);
     }

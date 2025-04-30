@@ -33,17 +33,27 @@ router.delete(
         return next(createError(404, 'Contato não encontrado ou você não tem permissão para deletá-lo.'));
       }
 
-      // Deletar o contato
+      // **Remover a verificação se o contato está associado a um pedido** (foi removido a partir daqui)
+      // Não verificamos mais se o contato está associado a pedidos ou não
+
+      // Tentar deletar o contato
       const deleteQuery = 'DELETE FROM contacts WHERE id = ?';
       await db.promise().query(deleteQuery, [contactId]);
 
-      console.log(`Contato ${contactId} deletado pelo usuário ${userId}`);
-
-      res.status(200).json({ message: 'Contato deletado com sucesso.' });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Erro interno ao deletar contato:', error);
+
+      // Se o erro for referente à chave estrangeira, dar a explicação
+      if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+        return next(createError(409, 'Não é possível deletar o contato porque ele está associado a um pedido ou outra referência em outro registro.'));
+      }
+
+      // Se for outro erro, retorna erro genérico 500
       return next(createError(500, 'Erro interno ao deletar contato.'));
     }
+
+    // Se não ocorrer erro, responde com sucesso
+    res.status(200).json({ message: 'Contato deletado com sucesso.' });
   }
 );
 

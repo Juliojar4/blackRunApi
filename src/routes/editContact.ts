@@ -141,7 +141,7 @@ router.put(
       phone,
       email,
       emergency_contact_name,
-      emergency_contact_phone
+      emergency_contact_phone,
     } = req.body;
 
     try {
@@ -149,10 +149,9 @@ router.put(
       let checkContactQuery = 'SELECT id, user_id FROM contacts WHERE id = ?';
       let queryParams = [contactId];
 
-      // Adiciona a verificação de user_id se não for admin
       if (!isAdmin) {
         checkContactQuery += ' AND user_id = ?';
-        queryParams.push(userId); // Garante que o contato é do usuário autenticado
+        queryParams.push(userId);
       }
 
       const [checkContact]: any[] = await db.promise().query(checkContactQuery, queryParams);
@@ -163,15 +162,23 @@ router.put(
 
       // Se foi enviado CPF novo, verificar se ele não existe em outro contato
       if (cpf) {
-        const [cpfCheck]: any[] = await db.promise().query(
-          'SELECT id FROM contacts WHERE cpf = ? AND id != ?',
-          [cpf, contactId]
-        );
-
+        let cpfCheckQuery = `
+          SELECT id 
+          FROM contacts 
+          WHERE cpf = ? 
+            AND id != ? 
+            AND user_id = ?
+        `;
+        const queryParams: any[] = [cpf, contactId, userId];
+      
+        const [cpfCheck]: any[] = await db.promise().query(cpfCheckQuery, queryParams);
+      
         if (cpfCheck && cpfCheck.length > 0) {
-          return next(createError(409, 'CPF invalido.'));
+          return next(createError(409, 'Você já possui um contato com esse CPF.'));
         }
       }
+      
+      
 
       // Preparar campos para update
       const updates: string[] = [];

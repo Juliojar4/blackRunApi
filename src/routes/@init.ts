@@ -5,9 +5,9 @@ import dotenv from 'dotenv';
 import loginRoute from './login';
 import logoutRoute from './logout';
 import newuserRoute from './newUser';
-import usereditRoute from './userEdit';
-import userroleRoute from './userRole';
-import userdeleteRoute from './userDelete';
+import editUserRoute from './editUser';
+import roleUserRoute from './roleUser';
+import deleteUserRoute from './deleteUser';
 
 import newContactRoute from './newContact';
 import editContactRoute from './editContact';
@@ -34,7 +34,7 @@ import resetpasswordRoute from './resetPassword';
 import userinformationsRoute from './userInformations';
 
 
-import createCouponRoute from './createCoupon';
+import newCouponRoute from './newCoupon';
 import editCouponRoute from './editCoupon';
 import deleteCouponRoute from './deleteCoupon';
 
@@ -57,9 +57,9 @@ const JWT_SECRET = process.env.JWT_SECRET || 'blackrun';
 router.use('/', loginRoute);
 router.use('/', logoutRoute);
 router.use('/', newuserRoute);
-router.use('/', usereditRoute);
-router.use('/', userroleRoute);
-router.use('/', userdeleteRoute);
+router.use('/', editUserRoute);
+router.use('/', roleUserRoute);
+router.use('/', deleteUserRoute);
 
 router.use('/', newContactRoute);
 router.use('/', editContactRoute);
@@ -87,7 +87,7 @@ router.use('/', resetpasswordRoute);
 router.use('/', userinformationsRoute);
 
 
-router.use('/', createCouponRoute);
+router.use('/', newCouponRoute);
 router.use('/', editCouponRoute);
 router.use('/', deleteCouponRoute);
 

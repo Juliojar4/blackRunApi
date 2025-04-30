@@ -135,47 +135,29 @@ router.post(
       }));
     }
 
-    const { first_name, last_name, cpf, birth_date, gender, phone, email, emergency_contact_name, emergency_contact_phone, is_self } = req.body;
+    const { first_name, last_name, cpf, birth_date, gender, phone, email, emergency_contact_name, emergency_contact_phone } = req.body;
     const userId = (req as any).user.id;
 
     try {
-      // Se for o próprio usuário (is_self = true), verificamos se já existe algum contato com o mesmo CPF
-      if (is_self) {
-        const checkCpfSelfQuery = 'SELECT id FROM contacts WHERE cpf = ? AND is_self = TRUE';
-        const [existingSelf]: any[] = await db.promise().query(checkCpfSelfQuery, [cpf]);
-
-        if (existingSelf && existingSelf.length > 0) {
-          return next(createError(409, 'Esse CPF já foi registrado por outro usuario.'));
-        }
-
-        const checkUserSelfQuery = 'SELECT id FROM contacts WHERE user_id = ? AND is_self = TRUE';
-        const [userSelf]: any[] = await db.promise().query(checkUserSelfQuery, [userId]);
-
-        if (userSelf && userSelf.length > 0) {
-          return next(createError(409, 'Você já possui um contato registrado como seu.'));
-        }
-      } else {
-        // Verificando se o mesmo CPF já foi registrado como is_self = false para o mesmo usuário
-        const checkExistingContactQuery = 'SELECT id FROM contacts WHERE cpf = ? AND user_id = ? AND is_self = FALSE';
-        const [existingContact]: any[] = await db.promise().query(checkExistingContactQuery, [cpf, userId]);
-
-        if (existingContact && existingContact.length > 0) {
-          return next(createError(409, 'Você já possui um contato com esse CPF.'));
-        }
+      // Verifica se já existe algum contato com o mesmo CPF para o mesmo usuário
+      const checkExistingContactQuery = 'SELECT id FROM contacts WHERE cpf = ? AND user_id = ?';
+      const [existingContact]: any[] = await db.promise().query(checkExistingContactQuery, [cpf, userId]);
+    
+      if (existingContact && existingContact.length > 0) {
+        return next(createError(409, 'Você já possui um contato com esse CPF.'));
       }
-
+    
       // Convertendo a data de nascimento
       const formattedBirthDate = birth_date ? convertToDatabaseFormat(birth_date) : null;
-
+    
       const insertQuery = `
         INSERT INTO contacts (
-          user_id, is_self, first_name, last_name, cpf, birth_date, gender, phone, email, emergency_contact_name, emergency_contact_phone
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          user_id, first_name, last_name, cpf, birth_date, gender, phone, email, emergency_contact_name, emergency_contact_phone
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
-
+    
       const values = [
         userId,
-        is_self || false,
         first_name,
         last_name,
         cpf,
@@ -186,11 +168,11 @@ router.post(
         emergency_contact_name || null,
         emergency_contact_phone || null
       ];
-
+    
       await db.promise().query(insertQuery, values);
-
+    
       console.log(`Novo contato criado para o usuário ${userId}: ${first_name} ${last_name} - CPF: ${cpf}`);
-
+    
       res.status(201).json({ message: 'Contato criado com sucesso.' });
     } catch (error) {
       console.error('Erro interno ao criar contato:', error);
