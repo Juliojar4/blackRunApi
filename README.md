@@ -24,35 +24,55 @@ src/
 │   └── db.sql/                 # banco de dados em arquivo nao usamos isso e so para teste
 │   └── db.ts/                  # Configuracao de banco de dados mysql ou maria DB
 ├── helpers/                    # Helpers
+│   └── cpfHelper.ts/           # Ajuda a validar se o cpf pode ser valido
 │   └── dateUtils.ts/           # Formata datas
+│   └── exemplo Cron.txt/       # Exemplo de configuração para retornar o estoque dos pedidos nao pagos
+│   └── phoneHelper.ts/         # Ajuda validar se o numero pode ser valido
+│   └── revertStock.js/         # Reverte o estoque de pedidos nao pagos em 15 minutos
+│   └── sanitizeText.ts/        # Ajuda validar se o numero celular pode ser valido
 ├── middlewares                 # Pasta de controle de autenticacao nivel de acesso e tratativa de erros
 │   ├── checkAuth.ts/           # Checar autenticacao
 │   ├── checkRole.ts/           # Checar nivel de acesso
 │   ├── errorHandler.ts/        # Tratativa de erros
 ├── routes/                     # Pasta de rotas separada em arquivos
-│   ├── 0rotas.ts/              # Arquivo base das rotas importamos todas as rotas para esse arquivo
-│   ├── 1login.ts/              # Rota de login
-│   ├── 2logout.ts/             # Rota de logout
-│   ├── 3newuser.ts/            # Rota de novo usuario
-│   ├── 4useredit.ts/           # Rota de editar usuario
-│   ├── 5userrole.ts/           # Rota de mudar permissoes usuario
-│   ├── 6userdelete.ts/         # Rota de apagar conta
-│   ├── 7newevent.ts/           # Rota de criar evento
-│   ├── 8eventsedit.ts/         # Rota de editar evento
-│   ├── 9eventsvariations.ts/   # Rota de editar variacao do evento
-│   ├── 10eventstags.ts/        # Rota de editar tags do evento
-│   ├── 11deleteevent.ts/       # Rota de apagar evento
-│   ├── 12search.ts/            # Rota de busca
-│   ├── 13events.ts/            # Rota que retorna todos os eventos
-│   ├── 14eventsfuture.ts/      # Rota que retorna todos os eventos futuros
-│   ├── 15eventspast.ts/        # Rota que retorna todos os eventos passados
-│   ├── 16event.ts/             # Rota que dados de 1 evento
-│   ├── 17contact.ts/           # Rota que usuario prenche oque ele quer e a api gera um link pro whatsapp
-│   ├── 18addeventresult.ts/    # Rota de adicionar os resultados dos eventos
-│   ├── 19sponsors.ts/          # Rota que retorna os patrocinadores de 1 evento
-│   ├── 20ads.ts/               # Rota que retorna os anuncios de 1 evento
-│   ├── 21resetpassword.ts/     # Rota de recuperar senha
-│   ├── 22userinformations.ts/  # Rota que retorna os dados de um usuario
+│   ├── @init.ts/               # Arquivo base das rotas importamos todas as rotas para esse arquivo
+│   ├── addEventResult.ts/      # Rota de adicionar os resultados dos eventos
+│   ├── ads.ts/                 # Rota que retorna os anuncios de 1 evento
+│   ├── contact.ts/       # Rota gera link para whatsapp com campos prenchidos
+│   ├── deleteContact.ts/       # Rota de apagar contato
+│   ├── deleteCoupon.ts/       # Rota de apagar cupom
+│   ├── deleteEvent.ts/       # Rota de apagar evento
+│   ├── deleteNotes.ts/         # Rota de apagar notas sobre pedido
+│   ├── deleteOrder.ts/         # Rota de apagar Pedido
+│   ├── deleteUser.ts/         # Rota de apagar conta
+│   ├── editContact.ts/           # Rota usuario editar seus contatos
+│   ├── editCoupon.ts/           # Rota editar cupons de desconto
+│   ├── editOrder.ts/           # Rota de editar order
+│   ├── editUser.ts/           # Rota de editar usuario
+│   ├── event.ts/             # Rota que dados de 1 evento retorna 1 evento mais detalhadamente
+│   ├── events.ts/            # Rota que retorna todos mais sem detalhes
+│   ├── eventsAddons.ts/         # Rota de adicionais que o usuario pode comprar 
+│   ├── eventsEdit.ts/         # Rota de editar evento
+│   ├── eventsFuture.ts/      # Rota que retorna todos os eventos futuros
+│   ├── eventsPast.ts/        # Rota que retorna todos os eventos passados
+│   ├── eventsTags.ts/        # Rota de editar tags do evento
+│   ├── eventsVariations.ts/   # Rota de editar variacao do evento
+│   ├── login.ts/              # Rota de login
+│   ├── logout.ts/             # Rota de logout
+│   ├── myContacts.ts/           # Rota get de contatos do usuario e 1 contato especifico do usuario
+│   ├── newContact.ts/           # Rota do usuario criar contatos
+│   ├── newCoupon.ts/       # Rota de criar cupom
+│   ├── newEvent.ts/           # Rota de criar evento
+│   ├── newOrder.ts/            # Rota de novo pedido sempre sao criados com status on_hold
+│   ├── newUser.ts/            # Rota de novo usuario
+│   ├── order.ts/              # Rota retorna 1 unica rota mas de forma completa com todos os dados
+│   ├── orders.ts/              # Rota retorna todas as orders mas de forma simples sem todos os dados
+│   ├── resetPassword.ts/       # Rota de recuperar senha
+│   ├── roleUser.ts/           # Rota de mudar permissoes usuario
+│   ├── search.ts/            # Rota de busca
+│   ├── sponsors.ts/            # Rota que retorna os patrocinadores de 1 evento
+│   ├── teams.ts/               # Rota de times
+│   ├── userInformations.ts/    # Rota que retorna os dados de um usuario
 ├── types/                      # Pasta configuracao tipos
 │   ├── express-session.d.ts/   # para configurar sessao
 ├── tsconfig.json/              # Configuracao do TypeScript
@@ -64,11 +84,24 @@ src/
 
 ## ⚡️ Instalando Dependências do Projeto
 
+- [Cron]
+Instalar cron de liberar o carrinho automatico a cada 15 minutos
+#reverter estoque a cada 1 minutos
+* * * * * cd /home/luis/Documentos/blackrun/Blackrun-Api/src/helpers && /usr/bin/node revertStock.js
+
+- [DB]
+├── database/                   # Pasta banco de dados
+│   └── db.sql/                 # banco de dados
+
+Executar db.sql no seu banco de dados para criar o banco de dados
+
 - [Yarn]
 
 Para iniciar o Projeto local:
     yarn install
     yarn start
+
+
 
 Extensões necessárias:
     ESLint

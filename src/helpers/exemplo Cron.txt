@@ -1,0 +1,9 @@
+cron para reverter stock automatico verifica a cada 1 minuto
+
+crontab -e
+
+#reverter estoque a cada 1 minutos
+* * * * * cd /home/luis/Documentos/blackrun/Blackrun-Api/src/helpers && /usr/bin/node revertStock.js
+
+
+

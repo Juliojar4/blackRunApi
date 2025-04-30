@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   CONSTRAINT `FK_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+
 CREATE TABLE contacts (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,  -- ID do usuário dono desse contato
@@ -142,16 +143,8 @@ CREATE TABLE contacts (
   emergency_contact_phone VARCHAR(20),
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  );
-
-
-
-  -- Criando um índice único composto para garantir que o CPF só possa ser marcado como is_self = true uma vez
-  is_self BOOLEAN NOT NULL DEFAULT FALSE,  -- TRUE para o próprio usuário, FALSE para terceiros
-  UNIQUE INDEX unique_self_contact ON contacts(cpf, is_self, user_id);-- Isso garante que o mesmo CPF não pode ser usado com is_self = true em mais de um registro
-
-
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
 
 
 CREATE TABLE orders (
@@ -173,10 +166,10 @@ CREATE TABLE orders (
   team_name VARCHAR(255),
   discounts_applied JSON,
   FOREIGN KEY (user_id) REFERENCES users(id),
-  FOREIGN KEY (contact_id) REFERENCES contacts(id),
   FOREIGN KEY (event_id) REFERENCES events(id),
   FOREIGN KEY (variation_id) REFERENCES variations(id)
 );
+
 
 CREATE TABLE order_meta (
   id INT AUTO_INCREMENT PRIMARY KEY,          -- ID da meta
@@ -204,8 +197,6 @@ CREATE TABLE order_notes (
   type ENUM('private', 'customer', 'system') DEFAULT 'system', -- Tipo da nota
   FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 );
-
-
 
 
 CREATE TABLE coupons (
@@ -237,24 +228,4 @@ CREATE TABLE teams (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (owner_id) REFERENCES users(id)
 );
-
-
-
-
-CREATE TABLE tokens (
-  id INT AUTO_INCREMENT PRIMARY KEY,           -- Identificador único do token
-  user_id INT NOT NULL,                        -- ID do usuário associado ao token
-  token VARCHAR(255) NOT NULL,                 -- O token JWT
-  type VARCHAR(50) NOT NULL,                   -- Tipo do token (login, reset_password, etc.)
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP, -- Data de criação do token
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP -- Data da última atualização
-);
-
--- Exportação de dados foi desmarcado.
-
-/*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
-/*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;
-/*!40014 SET FOREIGN_KEY_CHECKS=IFNULL(@OLD_FOREIGN_KEY_CHECKS, 1) */;
-/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
-/*!40111 SET SQL_NOTES=IFNULL(@OLD_SQL_NOTES, 1) */;
 

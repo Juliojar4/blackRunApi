@@ -34,7 +34,7 @@ import resetpasswordRoute from './resetPassword';
 import userinformationsRoute from './userInformations';
 
 
-import createCouponRoute from './createCoupon';
+import newCouponRoute from './newCoupon';
 import editCouponRoute from './editCoupon';
 import deleteCouponRoute from './deleteCoupon';
 
@@ -87,7 +87,7 @@ router.use('/', resetpasswordRoute);
 router.use('/', userinformationsRoute);
 
 
-router.use('/', createCouponRoute);
+router.use('/', newCouponRoute);
 router.use('/', editCouponRoute);
 router.use('/', deleteCouponRoute);
 

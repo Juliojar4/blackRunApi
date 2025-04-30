@@ -104,12 +104,6 @@ const validateAndSanitizeEditContact = [
     .isMobilePhone('pt-BR')
     .withMessage('Telefone do contato de emergência inválido.')
     .customSanitizer((value) => sanitizeText(value)),
-
-  body('is_self')
-    .optional()
-    .isBoolean()
-    .withMessage('is_self deve ser verdadeiro ou falso.')
-    .toBoolean(),
 ];
 
 // Rota para editar um contato
@@ -148,13 +142,7 @@ router.put(
       email,
       emergency_contact_name,
       emergency_contact_phone,
-      is_self,
     } = req.body;
-
-    // Verifica se tentou editar is_self sem permissão
-    if (is_self !== undefined && !isAdmin) {
-      return next(createError(403, 'Apenas administradores podem editar o campo "is_self".'));
-    }
 
     try {
       // Se o usuário não for admin, ele só pode editar seu próprio contato
@@ -231,10 +219,6 @@ router.put(
       if (emergency_contact_phone) {
         updates.push('emergency_contact_phone = ?');
         values.push(emergency_contact_phone);
-      }
-      if (is_self !== undefined && isAdmin) {
-        updates.push('is_self = ?');
-        values.push(is_self);
       }
 
       if (updates.length === 0) {

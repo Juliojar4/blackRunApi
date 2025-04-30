@@ -33,14 +33,8 @@ router.delete(
         return next(createError(404, 'Contato não encontrado ou você não tem permissão para deletá-lo.'));
       }
 
-      // Verificar se o contato está associado a um pedido
-      const checkOrderQuery = 'SELECT id FROM orders WHERE participant_id = ? LIMIT 1';  // A tabela orders tem 'participant_id' como chave estrangeira para contatos
-      const [orderResults]: any[] = await db.promise().query(checkOrderQuery, [contactId]);
-
-      if (orderResults && orderResults.length > 0) {
-        const orderId = orderResults[0].id;  // Supondo que a coluna de ID do pedido seja 'id'
-        return next(createError(409, `Não é possível deletar o contato porque ele está associado ao pedido ID ${orderId}.`));
-      }
+      // **Remover a verificação se o contato está associado a um pedido** (foi removido a partir daqui)
+      // Não verificamos mais se o contato está associado a pedidos ou não
 
       // Tentar deletar o contato
       const deleteQuery = 'DELETE FROM contacts WHERE id = ?';
@@ -62,6 +56,5 @@ router.delete(
     res.status(200).json({ message: 'Contato deletado com sucesso.' });
   }
 );
-
 
 export default router;

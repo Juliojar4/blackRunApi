@@ -46,15 +46,6 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
     const { eventId, variationId, addonIds, coupon, contactId } = req.body;
     const userId = (req as any).user.id;
 
-    // // Verifica se o contato é válido
-    // const contactResult = await queryAsync('SELECT * FROM contacts WHERE user_id = ? AND id = ? AND first_name IS NOT NULL AND last_name IS NOT NULL AND cpf IS NOT NULL AND birth_date IS NOT NULL AND gender IS NOT NULL AND phone IS NOT NULL AND email IS NOT NULL AND emergency_contact_name IS NOT NULL AND emergency_contact_phone IS NOT NULL', [userId, contactId]);
-
-    // if (contactResult.length === 0) {
-    //   throw createError(400, 'Contato não existe ou nao pertence ao usuario atual.');
-    // }
-
-    // const contact = contactResult[0];
-
     let contact: any;
     let missingFields: string[] = [];
     
@@ -323,7 +314,7 @@ router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res
       orderId: insertResult.insertId,
       variation,
       addons: validAddons,
-      contactId: contact,  // Dados do participante
+      participantData: contact,  // Dados do participante
       coupon: couponUsed,
       totalValue,
       discount: discountAmount.toFixed(2),
