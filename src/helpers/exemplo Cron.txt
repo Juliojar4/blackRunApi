@@ -7,3 +7,9 @@ crontab -e
 
 
 
+
+#reverter estoque a cada 1 minutos
+* * * * * cd /home/jelastic/ROOT/src/helpers && /usr/bin/node revertStock.js
+
+
+
