@@ -133,16 +133,6 @@ router.put(
       );
     }
 
-        // Se houver erros de validação, retornamos um erro com detalhes
-    if (!errors.isEmpty()) {
-      return next(
-        createError(400, {
-          message: 'Erro de validação',
-          errors: errors.array(),
-        })
-      );
-    }
-
     const { cpf } = req.body;
 
     // Verifica se o CPF é válido

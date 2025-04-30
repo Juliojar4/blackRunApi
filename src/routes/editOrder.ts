@@ -6,6 +6,10 @@ import { checkRole } from '../middlewares/checkRole';
 import { body, validationResult } from 'express-validator';
 import { sanitizeText } from '../helpers/sanitizeText';
 
+import { isValidCPF } from '../helpers/cpfHelper';
+import { convertToDatabaseFormat } from '../helpers/dateUtils'; 
+
+
 const router = express.Router();
 
 
@@ -26,15 +30,98 @@ const sanitizeEditOrder = [
   body('notePrivate').optional().isString().withMessage('notePrivate deve ser uma string válida').trim().customSanitizer((value) => sanitizeText(value)),
   body('noteCustomer').optional().isString().withMessage('noteCustomer deve ser uma string válida').trim().customSanitizer((value) => sanitizeText(value)),
 
-  body('first_name').optional().isString().withMessage('Nome inválido').trim().escape(),
-  body('last_name').optional().isString().withMessage('Sobrenome inválido').trim().escape(),
-  body('cpf').optional().isString().withMessage('CPF inválido').trim(),
-  body('birth_date').optional().isISO8601().withMessage('Data de nascimento inválida'),
-  body('gender').optional().isIn(['masculino', 'feminino', 'outro']).withMessage('Gênero inválido'),
-  body('phone').optional().isString().withMessage('Telefone inválido').trim(),
-  body('email').optional().isEmail().withMessage('Email inválido').normalizeEmail(),
-  body('emergency_contact_name').optional().isString().trim(),
-  body('emergency_contact_phone').optional().isString().trim(),
+  body('first_name')
+    .optional()
+    .isLength({ min: 1 })
+    .withMessage('Nome não pode ser vazio.')
+    .isAlpha('pt-BR', { ignore: ' ' })
+    .withMessage('Nome deve conter apenas letras.')
+    .customSanitizer((value) => sanitizeText(value)),
+
+  body('last_name')
+    .optional()
+    .isLength({ min: 1 })
+    .withMessage('Sobrenome não pode ser vazio.')
+    .isAlpha('pt-BR', { ignore: ' ' })
+    .withMessage('Sobrenome deve conter apenas letras.')
+    .customSanitizer((value) => sanitizeText(value)),
+
+  body('cpf')
+    .optional()
+    .isLength({ min: 11, max: 11 })
+    .withMessage('CPF deve ter exatamente 11 caracteres.')
+    .isNumeric()
+    .withMessage('CPF deve conter apenas números.')
+    .custom((value) => {
+      if (!isValidCPF(value)) {
+        throw new Error('CPF inválido');
+      }
+      return true;
+    })
+    .customSanitizer((value) => sanitizeText(value)),
+
+  body('birth_date')
+    .optional()
+    .custom((value) => {
+      if (value) {
+        const regex = /^(\d{2})-(\d{2})-(\d{4})$/;
+        const match = value.match(regex);
+
+        if (!match) {
+          throw new Error('Formato de data de nascimento inválido. Use dd-MM-yyyy.');
+        }
+
+        const day = parseInt(match[1], 10);
+        const month = parseInt(match[2], 10) - 1;
+        const year = parseInt(match[3], 10);
+
+        const date = new Date(year, month, day);
+
+        if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
+          throw new Error('Data de nascimento inválida.');
+        }
+
+        const today = new Date();
+        const age = today.getFullYear() - year - (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day) ? 1 : 0);
+
+        if (age > 120) {
+          throw new Error('Data de nascimento inválida: idade acima de 120 anos.');
+        }
+        if (age < 0) {
+          throw new Error('Data de nascimento inválida: data no futuro.');
+        }
+      }
+      return true;
+    }),
+
+  body('gender')
+    .optional()
+    .isIn(['M', 'F'])
+    .withMessage('Gênero deve ser "M" ou "F".'),
+
+  body('phone')
+    .optional()
+    .isMobilePhone('pt-BR')
+    .withMessage('Telefone inválido.')
+    .customSanitizer((value) => sanitizeText(value)),
+
+  body('email')
+    .optional()
+    .isEmail()
+    .withMessage('Email inválido.')
+    .normalizeEmail(),
+
+  body('emergency_contact_name')
+    .optional()
+    .isLength({ min: 1 })
+    .withMessage('Nome do contato de emergência não pode ser vazio.')
+    .customSanitizer((value) => sanitizeText(value)),
+
+  body('emergency_contact_phone')
+    .optional()
+    .isMobilePhone('pt-BR')
+    .withMessage('Telefone do contato de emergência inválido.')
+    .customSanitizer((value) => sanitizeText(value)),
   
 ];
 
@@ -45,7 +132,30 @@ router.put(
   sanitizeEditOrder,
   async (req: Request, res: Response, next: NextFunction) => {
     const errors = validationResult(req);
-    if (!errors.isEmpty()) return next(createError(422, { errors: errors.array() }));
+    if (!errors.isEmpty()) {
+      const errorMessages = errors.array().map((error: any) => ({
+        field: error.param || 'Campo desconhecido',
+        message: error.msg || 'Erro desconhecido',
+      }));
+
+    
+      const errorDetail = errorMessages.map((err) => `${err.message}`).join(', ');
+    
+      return next(createError(400, {
+        message: `Erro de validação: ${errorDetail}`,
+        errors: errorMessages,
+      }));
+    }
+    
+
+
+    const { cpf } = req.body;
+
+    // Verifica se o CPF é válido
+    if (cpf && !isValidCPF(cpf)) {
+      return next(createError(400, 'CPF inválido.'));
+    }
+        
 
     const { id } = req.params;
     const { variationId, addonIds, coupon, status, notePrivate, noteCustomer } = req.body;
@@ -180,7 +290,6 @@ router.put(
         );
       }
 
-      
       // editar order_meta
       const metaFieldMap = {
         firstName: 'first_name',
@@ -192,10 +301,10 @@ router.put(
         email: 'email',
         emergencyContactName: 'emergency_contact_name',
         emergencyContactPhone: 'emergency_contact_phone',
-     };
-     
-     // Lista de colunas válidas (as colunas que podem ser usadas no banco de dados)
-     const allowedColumns = [
+      };
+      
+      // Lista de colunas válidas (as colunas que podem ser usadas no banco de dados)
+      const allowedColumns = [
         'first_name',
         'last_name',
         'cpf',
@@ -205,28 +314,42 @@ router.put(
         'email',
         'emergency_contact_name',
         'emergency_contact_phone',
-     ];
-     
-     // Loop para atualizar o banco
-     for (const [reqKey, dbColumn] of Object.entries(metaFieldMap)) {
-        if (req.body[reqKey]) {
-           // Verifica se a coluna é permitida
-           if (allowedColumns.includes(dbColumn)) {
-              await db.promise().query(
-                 'UPDATE order_meta SET ?? = ? WHERE order_id = ?',
-                 [dbColumn, req.body[reqKey], id]
-              );
-           } else {
-              // Caso a coluna não seja permitida
-              throw createError(400, `A coluna ${dbColumn} não pode ser atualizada.`);
-           }
-        }
-     }
-     
+      ];
       
+      // Loop para atualizar o banco
+      for (const [reqKey, dbColumn] of Object.entries(metaFieldMap)) {
+        if (req.body[reqKey]) {
+          // Verifica se a coluna é permitida
+          if (allowedColumns.includes(dbColumn)) {
+            let value = req.body[reqKey];
+      
+          // Se o campo 'birth_date' for fornecido, realiza a conversão para o formato adequado
+          if (dbColumn === 'birth_date' && value) {
+          try {
+                // Tenta converter a data usando a função `convertToDatabaseFormat`
+                value = convertToDatabaseFormat(value);
+              } catch (error) {
+                // Verifica se o erro é uma instância de Error e se possui uma mensagem
+                const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido ao processar a data de nascimento';
+                throw createError(400, `Data de nascimento inválida: ${errorMessage}`);
+              }
+            }
+
+      
+            // Atualiza o banco de dados com o valor
+            await db.promise().query(
+              'UPDATE order_meta SET ?? = ? WHERE order_id = ?',
+              [dbColumn, value, id]
+            );
+          } else {
+            // Caso a coluna não seja permitida
+            throw createError(400, `A coluna ${dbColumn} não pode ser atualizada.`);
+          }
+        }
+      }
       
 
-      // 🔍 Buscar data de nascimento em order_meta
+      // Buscar data de nascimento em order_meta
       const [metaResult]: any = await db.promise().query('SELECT birth_date FROM order_meta WHERE order_id = ?', [id]);
       if (metaResult.length === 0 || !metaResult[0].birth_date) {
         throw createError(400, 'Data de nascimento não encontrada para este pedido.');
