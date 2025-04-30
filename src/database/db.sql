@@ -185,7 +185,7 @@ CREATE TABLE order_meta (
   emergency_contact_phone VARCHAR(15),        -- Celular do contato de emergência
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP, -- Data de criação
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, -- Data de atualização
-  FOREIGN KEY (order_id) REFERENCES orders(id)  -- Chave estrangeira que referencia a tabela orders
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 );
 
 
