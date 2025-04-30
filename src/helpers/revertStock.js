@@ -1,14 +1,16 @@
+require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
+console.log('DB_HOST:', process.env.DB_HOST);
+
 const mysql = require('mysql2/promise');
 
 async function main() {
   const db = await mysql.createConnection({
-    host: 'localhost',
-    user: 'root',
-    password: '',
-    database: 'blackrun'
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
   });
 
-  // Agora seleciona também o campo 'stock_reverted'
   const [orders] = await db.execute(`
     SELECT id, variation_id, addons, reservation_expiry, stock_reverted
     FROM orders
@@ -26,18 +28,15 @@ async function main() {
   for (const order of orders) {
     const reservationExpiry = new Date(order.reservation_expiry);
 
-    // Só reverte se já expirou e ainda não foi revertido
     if (reservationExpiry <= now && !order.stock_reverted) {
       console.log(`Revertendo estoque do pedido ID ${order.id}...`);
 
-      // Reverte o estoque da variação
       await db.execute(`
         UPDATE variations 
         SET tickets_available = tickets_available + 1 
         WHERE id = ?
       `, [order.variation_id]);
 
-      // Reverte o estoque dos addons
       const addons = JSON.parse(order.addons || '[]');
       for (const addonId of addons) {
         await db.execute(`
@@ -47,7 +46,6 @@ async function main() {
         `, [addonId]);
       }
 
-      // Marca o pedido como estoque já revertido
       await db.execute(`
         UPDATE orders 
         SET stock_reverted = TRUE 
