@@ -26,30 +26,31 @@ router.delete(
 
       const order = orderResult[0];
 
-      // Bloqueia exclusão se estiver como 'paid' ou 'refund'
-      if (order.status === 'paid' || order.status === 'refund') {
-        throw createError(400, 'Não é possível deletar pedidos com status "paid" ou "refund". Cancele o pedido em vez disso.');
+      // Bloqueia exclusão de pedidos com status 'on-hold', 'paid' ou 'refund' para so apagar pedidos que ja foram processados pois se apagar pedido on-hold o estoque pode nao bater
+      if (order.status === 'on-hold' || order.status === 'paid' || order.status === 'refund') {
+      throw createError(400, 'Não é possível excluir um pedido com status "on-hold", "paid" ou "refund". O pedido precisa ser cancelado primeiro.');
       }
 
-      // Reverter estoque da variação
-      await db.promise().query(
-        'UPDATE variations SET tickets_available = tickets_available + 1 WHERE id = ?',
-        [order.variation_id]
-      );
+      //comentei para nao voltarmos o estoque ao apagar o pedido pois todo pedido antes de ser apagado tem que ser cancelado e ao cancelar ja devolvemos o estoque
+      // // Reverter estoque da variação
+      // await db.promise().query(
+      //   'UPDATE variations SET tickets_available = tickets_available + 1 WHERE id = ?',
+      //   [order.variation_id]
+      // );
 
-      // Reverter estoque dos addons
-      const addons = JSON.parse(order.addons || '[]');
-      for (const addonId of addons) {
-        await db.promise().query(
-          'UPDATE addons SET quantity_available = quantity_available + 1 WHERE id = ?',
-          [addonId]
-        );
-      }
+      // // Reverter estoque dos addons
+      // const addons = JSON.parse(order.addons || '[]');
+      // for (const addonId of addons) {
+      //   await db.promise().query(
+      //     'UPDATE addons SET quantity_available = quantity_available + 1 WHERE id = ?',
+      //     [addonId]
+      //   );
+      // }
 
       // Excluir o pedido
       await db.promise().query('DELETE FROM orders WHERE id = ?', [id]);
 
-      res.status(200).json({ message: 'Pedido deletado com sucesso e estoque revertido.', orderId: id });
+      res.status(200).json({ message: 'Pedido deletado com sucesso.', orderId: id });
     } catch (err) {
       next(err);
     }
