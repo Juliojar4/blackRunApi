@@ -42,7 +42,9 @@ import deleteCouponRoute from './deleteCoupon';
 import ordersRoute from './orders';
 import orderRoute from './order';
 
-import newOrderRoute from './newOrder';
+import cartRoute from './cart';
+
+import newOrder from './newOrder';
 import editOrderRoute from './editOrder';
 import deleteOrderRoute from './deleteOrder';
 
@@ -93,7 +95,9 @@ router.use('/', newCouponRoute);
 router.use('/', editCouponRoute);
 router.use('/', deleteCouponRoute);
 
-router.use('/', newOrderRoute);
+router.use('/', cartRoute);
+
+router.use('/', newOrder);
 router.use('/', editOrderRoute);
 router.use('/', deleteOrderRoute);
 

@@ -155,10 +155,8 @@ CREATE TABLE orders (
   variation_id INT NOT NULL,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  status ENUM('on-hold', 'paid', 'cancelled', 'refund') DEFAULT 'on-hold',
+  status ENUM('on-hold', 'paid', 'cancelled', 'refund') DEFAULT 'on-hold' NOT NULL,
   addons JSON,
-  stock_reverted BOOLEAN DEFAULT FALSE,
-  reservation_expiry DATETIME,
   partial_value DECIMAL(10, 2) NOT NULL,
   total_value DECIMAL(10, 2) NOT NULL,
   discount DECIMAL(10, 2) DEFAULT 0,
@@ -214,6 +212,34 @@ CREATE TABLE coupons (
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   updated_by INT NOT NULL -- ID do usuário que atualizou o cupom
 );
+
+
+CREATE TABLE carts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  cart_hash VARCHAR(255) UNIQUE NOT NULL,
+  event_id INT NOT NULL,
+  variation_id INT NOT NULL,
+  quantity INT NOT NULL DEFAULT 1,
+  addon_ids JSON,  -- Armazena um array de IDs de addons
+  discount_value DECIMAL(10, 2) DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  status BOOLEAN DEFAULT FALSE,
+  
+  -- Novos campos para valores
+  partial_value DECIMAL(10, 2) NOT NULL,
+  total_value DECIMAL(10, 2) NOT NULL,
+  final_value DECIMAL(10, 2) NOT NULL,
+  discounts_applied JSON,
+
+  FOREIGN KEY (user_id) REFERENCES users(id),
+  FOREIGN KEY (event_id) REFERENCES events(id),
+  FOREIGN KEY (variation_id) REFERENCES variations(id)
+);
+
+
+  stock_reverted BOOLEAN DEFAULT FALSE,
+  reservation_expiry DATETIME,
 
 
 CREATE TABLE teams (
