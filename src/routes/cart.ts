@@ -59,9 +59,15 @@ async function applyCoupon(code: string) {
 
 router.post('/newcart/', checkAuth, sanitizeOrderData, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { eventId, variationId, quantity, addonIds = [], coupon } = req.body;
+    const { eventId, variationId, quantity, addonIds = [], coupon, contactId } = req.body;
     const userId = (req as any).user.id;
     const cartHash = uuidv4();
+
+    // Verificar se o usuário já tem um carrinho ativo
+    const existingCart = await queryAsync('SELECT * FROM carts WHERE user_id = ? AND status = 1', [userId]);
+    if (existingCart.length > 0) {
+      throw createError(400, 'Você já tem um carrinho ativo. Não é possível criar outro.');
+    }
 
     // Verificar variação
     const variationResult = await queryAsync('SELECT * FROM variations WHERE id = ? AND event_id = ?', [variationId, eventId]);
@@ -80,12 +86,12 @@ router.post('/newcart/', checkAuth, sanitizeOrderData, async (req: Request, res:
       }
     }
 
-    // Obter dados do usuário para verificar idade
+    // Obter dados do usuário
     const userResult = await queryAsync('SELECT * FROM users WHERE id = ?', [userId]);
     if (!userResult.length) throw createError(404, 'Usuário não encontrado.');
     const user = userResult[0];
 
-    // Calcular idade
+    // Calcular o desconto
     let discountsApplied: any = {
       code: 'NÃO APLICADO',
       discount: '0',
@@ -95,37 +101,61 @@ router.post('/newcart/', checkAuth, sanitizeOrderData, async (req: Request, res:
     let discountValue = 0;
     let discountInReais = 0;
 
-    if (user.birth_date) {
-      const birthDate = new Date(user.birth_date);
+    // Lógica de cálculo de desconto
+    const getAge = (birthDate: Date) => {
       const today = new Date();
-    
-      // Calcular a idade
       let age = today.getFullYear() - birthDate.getFullYear();
       const hasBirthdayPassed = (today.getMonth() > birthDate.getMonth()) || 
                                 (today.getMonth() === birthDate.getMonth() && today.getDate() >= birthDate.getDate());
-    
-      // Ajuste caso o aniversário ainda não tenha passado no ano
       if (!hasBirthdayPassed) {
         age--;
       }
-    
-      // Verificar se a pessoa tem 60 anos ou mais
-      if (age >= 60) {
-        discountsApplied = {
-          code: '60MAIS',
-          discount: '50',
-          type: 'percentage',
-          description: 'Desconto aplicado automaticamente para maiores de 60 anos.'
-        };
-        discountValue = 0.5; // 50% de desconto
+      return age;
+    };
+
+    let isIdoso = false;
+
+    if (contactId) {
+      // Se contactId for fornecido, buscar o contato
+      const contactResult = await queryAsync('SELECT * FROM contacts WHERE id = ? AND user_id = ?', [contactId, userId]);
+      if (!contactResult.length) throw createError(400, 'Contato inválido.');
+      
+      const contact = contactResult[0];
+      if (contact.birth_date) {
+        const age = getAge(new Date(contact.birth_date));
+        if (age >= 60) {
+          isIdoso = true;
+          discountsApplied = {
+            code: '60MAIS',
+            discount: '50',
+            type: 'percentage',
+            description: 'Desconto aplicado automaticamente para maiores de 60 anos (contato).'
+          };
+          discountValue = 0.5; // 50% de desconto
+        }
+      }
+    } else {
+      // Caso contrário, verificar o próprio usuário
+      if (user.birth_date) {
+        const age = getAge(new Date(user.birth_date));
+        if (age >= 60) {
+          isIdoso = true;
+          discountsApplied = {
+            code: '60MAIS',
+            discount: '50',
+            type: 'percentage',
+            description: 'Desconto aplicado automaticamente para maiores de 60 anos (usuário).'
+          };
+          discountValue = 0.5; // 50% de desconto
+        }
       }
     }
 
     // Calcular o valor do ingresso e addons
     const partialValue = parseFloat(variationResult[0].price) * quantity;
     const totalValue = partialValue + totalAddonPrice;
-    let discountAmountIdoso = discountValue > 0 ? partialValue * discountValue : 0; // Desconto de idoso (50%)
-    
+    let discountAmountIdoso = isIdoso ? partialValue * discountValue : 0;
+
     // Verificar se o usuário aplicou um cupom
     if (coupon) {
       const couponResult = await queryAsync('SELECT * FROM coupons WHERE code = ?', [coupon]);
@@ -204,28 +234,206 @@ router.post('/newcart/', checkAuth, sanitizeOrderData, async (req: Request, res:
   }
 });
 
+// Rota para atualizar um carrinho com cartHash na URL
+router.put('/updatecart/:cartHash', checkAuth, sanitizeOrderData, async (req: Request, res: Response, next: NextFunction) => {
+  const { cartHash } = req.params;
+  const { variationId, quantity, addonIds = [], coupon, contactId } = req.body;
+  const userId = (req as any).user.id;
 
-
-
-// Rota para deletar um carrinho
-router.post('/deletecart/', checkAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { cartHash } = req.body;
-    const userId = (req as any).user.id;
+    // Verificar se o carrinho existe
+    const cartResult = await queryAsync(
+      'SELECT * FROM carts WHERE user_id = ? AND cart_hash = ?',
+      [userId, cartHash]
+    );
 
-    const cartResult = await queryAsync('SELECT * FROM carts WHERE user_id = ? AND cart_hash = ?', [userId, cartHash]);
-    if (!cartResult.length) throw createError(404, 'Carrinho não encontrado.');
+    if (!cartResult.length) {
+      return next(createError(404, 'Carrinho não encontrado.'));
+    }
 
-    const cart = cartResult[0];
-    await updateStock(cart.variation_id, JSON.parse(cart.addon_ids || '[]'), cart.quantity);
+    const oldCart = cartResult[0];
 
-    await queryAsync('DELETE FROM carts WHERE id = ?', [cart.id]);
+    // Reverter estoque anterior
+    await updateStock(oldCart.variation_id, JSON.parse(oldCart.addon_ids || '[]'), oldCart.quantity);
 
-    res.status(200).json({ message: 'Carrinho removido com sucesso!' });
+    // Validar nova variação e addons
+    const variationResult = await queryAsync('SELECT * FROM variations WHERE id = ?', [variationId]);
+    if (!variationResult.length || variationResult[0].tickets_available < quantity) {
+      throw createError(400, 'Variação inválida ou sem estoque.');
+    }
+
+    for (const addonId of addonIds) {
+      const addon = await queryAsync('SELECT * FROM addons WHERE id = ?', [addonId]);
+      if (!addon.length || addon[0].quantity_available < 1) throw createError(400, 'Addon inválido.');
+    }
+
+    // Lógica de desconto (idoso ou cupom)
+    let discountsApplied = {
+      code: 'NÃO APLICADO',
+      discount: '0',
+      type: 'percentage',
+      description: 'Nenhum desconto aplicado.'
+    };
+    let discountValue = 0;
+    let discountInReais = 0;
+
+    let birthDateToCheck: Date | null = null;
+
+    if (contactId) {
+      const contactResult = await queryAsync('SELECT * FROM contacts WHERE id = ? AND user_id = ?', [contactId, userId]);
+      if (!contactResult.length) throw createError(403, 'Contato inválido ou não pertence ao usuário.');
+      if (contactResult[0].birth_date) {
+        birthDateToCheck = new Date(contactResult[0].birth_date);
+      }
+    } else {
+      const userResult = await queryAsync('SELECT * FROM users WHERE id = ?', [userId]);
+      if (!userResult.length) throw createError(404, 'Usuário não encontrado.');
+      if (userResult[0].birth_date) {
+        birthDateToCheck = new Date(userResult[0].birth_date);
+      }
+    }
+
+    if (birthDateToCheck) {
+      const today = new Date();
+      let age = today.getFullYear() - birthDateToCheck.getFullYear();
+      const hasBirthdayPassed = (today.getMonth() > birthDateToCheck.getMonth()) || 
+                                (today.getMonth() === birthDateToCheck.getMonth() && today.getDate() >= birthDateToCheck.getDate());
+      if (!hasBirthdayPassed) age--;
+
+      if (age >= 60) {
+        discountsApplied = {
+          code: '60MAIS',
+          discount: '50',
+          type: 'percentage',
+          description: 'Desconto automático para maiores de 60 anos.'
+        };
+        discountValue = 0.5;
+      }
+    }
+
+    const partialValue = parseFloat(variationResult[0].price) * quantity;
+    const totalAddonPrice = await addonIds.reduce(
+      async (accPromise: Promise<number>, addonId: number) => {
+        const acc = await accPromise;
+        const addon = await queryAsync('SELECT price FROM addons WHERE id = ?', [addonId]);
+        return acc + parseFloat(addon[0].price);
+      },
+      Promise.resolve(0)
+    );
+    
+
+    const totalValue = partialValue + totalAddonPrice;
+    let discountAmountIdoso = discountValue > 0 ? partialValue * discountValue : 0;
+
+    // Aplicar cupom, se existir, e comparar com desconto de idoso
+    if (coupon) {
+      const couponResult = await queryAsync('SELECT * FROM coupons WHERE code = ?', [coupon]);
+      if (!couponResult.length) throw createError(400, 'Cupom inválido.');
+    
+      const couponData = couponResult[0];
+      let couponDiscountAmount = 0;
+    
+      if (couponData.discount_type === 'percentage') {
+        couponDiscountAmount = partialValue * (couponData.discount_value / 100);
+      } else if (couponData.discount_type === 'fixed') {
+        couponDiscountAmount = couponData.discount_value;
+      }
+    
+      if (couponDiscountAmount > discountAmountIdoso) {
+        discountsApplied = {
+          code: couponData.code,
+          discount: couponData.discount_value.toString(),
+          type: couponData.discount_type,
+          description: 'Desconto aplicado através de cupom.'
+        };
+        discountInReais = couponDiscountAmount;
+        discountValue = couponData.discount_type === 'percentage'
+          ? couponData.discount_value / 100
+          : 0; // em caso de valor fixo, usar 0 para percentual
+      } else {
+        // Aplica o de idoso (mantém o discountsApplied de antes)
+        discountInReais = discountAmountIdoso;
+        discountValue = 0.5; // ou o valor que tiver definido para idosos
+      }
+    } else {
+      discountInReais = discountAmountIdoso;
+    }
+    
+
+    discountInReais = parseFloat(discountInReais.toString());
+    const finalValue = totalValue - discountInReais;
+
+    // Atualizar o estoque com nova variação e addons
+    await queryAsync('UPDATE variations SET tickets_available = tickets_available - ? WHERE id = ?', [quantity, variationId]);
+    for (const addonId of addonIds) {
+      await queryAsync('UPDATE addons SET quantity_available = quantity_available - 1 WHERE id = ?', [addonId]);
+    }
+
+    // Atualizar carrinho
+    await queryAsync(
+      'UPDATE carts SET variation_id = ?, quantity = ?, addon_ids = ?, discount_value = ?, partial_value = ?, total_value = ?, final_value = ?, discounts_applied = ? WHERE id = ?',
+      [
+        variationId,
+        quantity,
+        JSON.stringify(addonIds),
+        discountInReais.toFixed(2),
+        partialValue.toFixed(2),
+        totalValue.toFixed(2),
+        finalValue.toFixed(2),
+        JSON.stringify(discountsApplied),
+        oldCart.id
+      ]
+    );
+
+    res.json({
+      message: 'Carrinho atualizado com sucesso!',
+      discountApplied: discountsApplied,
+      discountAmount: discountInReais.toFixed(2),
+      finalValue: finalValue.toFixed(2)
+    });
   } catch (err) {
     next(err);
   }
 });
+
+
+
+// Rota para deletar um carrinho
+router.delete(
+  '/cart/:cartHash',
+  checkAuth,
+  async (req: Request, res: Response, next: NextFunction) => {
+    const { cartHash } = req.params;
+    const userId = (req as any).user.id;
+
+    try {
+      const cartResult = await queryAsync(
+        'SELECT * FROM carts WHERE user_id = ? AND cart_hash = ?',
+        [userId, cartHash]
+      );
+
+      if (!cartResult.length) {
+        return next(createError(404, 'Carrinho não encontrado.'));
+      }
+
+      const cart = cartResult[0];
+
+      // Atualiza o estoque com os dados do carrinho
+      await updateStock(
+        cart.variation_id,
+        JSON.parse(cart.addon_ids || '[]'),
+        cart.quantity
+      );
+
+      await queryAsync('DELETE FROM carts WHERE id = ?', [cart.id]);
+
+      res.status(200).json({ message: 'Carrinho removido com sucesso!' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 
 // Rota para consultar todos os carrinhos de um usuário
 router.get('/mycarts', checkAuth, async (req: Request, res: Response, next: NextFunction) => {
@@ -248,50 +456,6 @@ router.get('/cart/:cartHash', checkAuth, async (req: Request, res: Response, nex
     if (!result.length) throw createError(404, 'Carrinho não encontrado.');
 
     res.json(result[0]);
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Rota para atualizar um carrinho
-router.put('/updatecart', checkAuth, sanitizeOrderData, async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const { cartHash, variationId, quantity, addonIds = [], coupon } = req.body;
-    const userId = (req as any).user.id;
-
-    const cartResult = await queryAsync('SELECT * FROM carts WHERE user_id = ? AND cart_hash = ?', [userId, cartHash]);
-    if (!cartResult.length) throw createError(404, 'Carrinho não encontrado.');
-    const oldCart = cartResult[0];
-
-    // Reverter estoque anterior
-    await updateStock(oldCart.variation_id, JSON.parse(oldCart.addon_ids || '[]'), oldCart.quantity);
-
-    // Validar nova variação e addons
-    const variationResult = await queryAsync('SELECT * FROM variations WHERE id = ?', [variationId]);
-    if (!variationResult.length || variationResult[0].tickets_available < quantity) {
-      throw createError(400, 'Variação inválida ou sem estoque.');
-    }
-
-    for (const addonId of addonIds) {
-      const addon = await queryAsync('SELECT * FROM addons WHERE id = ?', [addonId]);
-      if (!addon.length || addon[0].quantity_available < 1) throw createError(400, 'Addon inválido.');
-    }
-
-    const discountValue = coupon ? await applyCoupon(coupon) : 0;
-
-    // Atualizar novo estoque
-    await queryAsync('UPDATE variations SET tickets_available = tickets_available - ? WHERE id = ?', [quantity, variationId]);
-    for (const addonId of addonIds) {
-      await queryAsync('UPDATE addons SET quantity_available = quantity_available - 1 WHERE id = ?', [addonId]);
-    }
-
-    // Atualizar carrinho
-    await queryAsync(
-      'UPDATE carts SET variation_id = ?, quantity = ?, addon_ids = ?, coupon_code = ?, discount_value = ? WHERE id = ?',
-      [variationId, quantity, JSON.stringify(addonIds), coupon || null, discountValue, oldCart.id]
-    );
-
-    res.json({ message: 'Carrinho atualizado com sucesso!' });
   } catch (err) {
     next(err);
   }
