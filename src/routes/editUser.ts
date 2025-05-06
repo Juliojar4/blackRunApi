@@ -257,32 +257,75 @@ router.put(
           .filter(([_, value]) => value !== undefined && value !== null)
           .map(([_, value]) => value);
 
-        if (setValues.length === 0) {
-          return next(createError(400, 'Nenhum campo válido fornecido para atualização.'));
-        }
-
-        userValues.push(id);
-
-        const updateQuery = `
-        UPDATE users SET 
-        ${setValues.join(', ')}
-        WHERE id = ?
-      `;
-
-        db.query(updateQuery, userValues, (err: QueryError | null, result: any) => {
-          if (err) {
-            console.error('Erro ao atualizar usuário:', err.message);
-            return next(createError(500, 'Erro ao atualizar usuário'));
+          if (setValues.length === 0) {
+            return next(createError(400, 'Nenhum campo válido fornecido para atualização.'));
           }
-
-          if (result.affectedRows === 0) {
-            return next(createError(404, 'Usuário não encontrado'));
+          
+          // Verificar se o CPF já está sendo usado por outro usuário
+          if (cpf) {
+            db.query(
+              'SELECT COUNT(*) AS count FROM users WHERE cpf = ? AND id != ?',
+              [cpf, id],
+              (err: QueryError | null, result: any[]) => {
+                if (err) {
+                  console.error('Erro ao verificar CPF:', err.message);
+                  return next(createError(500, 'Erro ao verificar CPF'));
+                }
+          
+                if (result[0].count > 0) {
+                  return next(createError(400, 'O CPF informado já está em uso.'));
+                }
+          
+                // Se o CPF não existir, adiciona o ID ao final da lista de valores
+                userValues.push(id);
+          
+                // Construindo a query de atualização
+                const updateQuery = `
+                  UPDATE users SET 
+                  ${setValues.join(', ')}
+                  WHERE id = ?
+                `;
+          
+                db.query(updateQuery, userValues, (err: QueryError | null, result: any) => {
+                  if (err) {
+                    console.error('Erro ao atualizar usuário:', err.message);
+                    return next(createError(500, 'Erro ao atualizar usuário'));
+                  }
+          
+                  if (result.affectedRows === 0) {
+                    return next(createError(404, 'Usuário não encontrado'));
+                  }
+          
+                  console.log('Usuário atualizado com sucesso:', id);
+                  res.status(200).json({ message: 'Usuário atualizado com sucesso', userId: id });
+                });
+              }
+            );
+          } else {
+            // Se não há CPF para validar, prossegue com a atualização
+            userValues.push(id);
+          
+            const updateQuery = `
+              UPDATE users SET 
+              ${setValues.join(', ')}
+              WHERE id = ?
+            `;
+          
+            db.query(updateQuery, userValues, (err: QueryError | null, result: any) => {
+              if (err) {
+                console.error('Erro ao atualizar usuário:', err.message);
+                return next(createError(500, 'Erro ao atualizar usuário'));
+              }
+          
+              if (result.affectedRows === 0) {
+                return next(createError(404, 'Usuário não encontrado'));
+              }
+          
+              console.log('Usuário atualizado com sucesso:', id);
+              res.status(200).json({ message: 'Usuário atualizado com sucesso', userId: id });
+            });
           }
-
-          console.log('Usuário atualizado com sucesso:', id);
-          res.status(200).json({ message: 'Usuário atualizado com sucesso', userId: id });
-        });
-      }
+        }  
     );
   }
 );
