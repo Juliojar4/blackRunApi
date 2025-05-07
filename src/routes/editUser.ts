@@ -112,6 +112,12 @@ const validateAndSanitizeUserEdit = [
     .withMessage('Telefone de contato de emergência inválido.')
     .isLength({ min: 10, max: 12 })
     .withMessage('Telefone de contato de emergência deve ter entre 10 e 12 dígitos.'),
+
+  body('role')
+  .optional()
+  .isIn(['admin', 'events_owner', 'user'])
+  .withMessage('Cargo (role) inválido. Os valores permitidos são: admin, events_owner, user.'),
+
 ];
 
 // Rota para editar as informações do usuário
@@ -123,7 +129,6 @@ router.put(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const errors = validationResult(req);
 
-    // Se houver erros de validação, retornamos um erro com detalhes
     if (!errors.isEmpty()) {
       return next(
         createError(400, {
@@ -133,30 +138,25 @@ router.put(
       );
     }
 
-    const { cpf } = req.body;
-
-    // Verifica se o CPF é válido
-    if (cpf && !isValidCPF(cpf)) {
-      return next(createError(400, 'CPF inválido.'));
-    }
-
+    const { cpf, role: requestedRoleChange } = req.body;
     const { id } = req.params;
-    const userId = (req as any).user.id; // 'user' foi decodificado pelo middleware checkAuth
+    const userId = (req as any).user.id;
     const requesterRole = (req as any).user.role;
 
-    // Verifica se o usuário tem permissão para editar a conta
     if (userId !== parseInt(id, 10) && requesterRole !== 'admin') {
       return next(createError(403, 'Você só pode editar a própria conta.'));
     }
 
-    // Verifica se o usuário está tentando alterar a senha de outro usuário, o que é restrito
     if (req.body.password && userId !== parseInt(id, 10) && requesterRole !== 'admin') {
       return next(
         createError(403, 'Você não tem permissão para alterar a senha de outro usuário.')
       );
     }
 
-    // Busca o usuário alvo
+    if (cpf && !isValidCPF(cpf)) {
+      return next(createError(400, 'CPF inválido.'));
+    }
+
     db.query(
       'SELECT role FROM users WHERE id = ?',
       [id],
@@ -166,7 +166,6 @@ router.put(
 
         const targetRole = result[0].role;
 
-        // Regras de permissão
         if (userId != id && requesterRole === 'user') {
           return next(createError(403, 'Você só pode editar a própria conta.'));
         }
@@ -175,13 +174,27 @@ router.put(
           return next(createError(403, 'Você só pode editar a própria conta.'));
         }
 
-        // Campos a serem atualizados
+        // Lógica para alteração de 'role'
+        if (requestedRoleChange !== undefined) {
+          if (requesterRole !== 'admin') {
+            return next(createError(403, 'Apenas administradores podem alterar o cargo (role) de um usuário.'));
+          }
+
+          if (parseInt(id, 10) === userId) {
+            return next(createError(403, 'Um administrador não pode alterar seu próprio cargo.'));
+          }
+
+          const validRoles = ['admin', 'events_owner', 'user'];
+          if (!validRoles.includes(requestedRoleChange)) {
+            return next(createError(400, 'Cargo (role) inválido.'));
+          }
+        }
+
         const {
           first_name,
           last_name,
           email,
           password,
-          cpf,       
           address,
           house_number,
           neighborhood,
@@ -197,7 +210,6 @@ router.put(
           marketing_opt_in,
         } = req.body;
 
-        // Se nenhum campo for enviado, retorna erro
         if (Object.keys(req.body).length === 0) {
           return next(createError(400, 'Pelo menos um campo precisa ser enviado para a edição'));
         }
@@ -216,8 +228,7 @@ router.put(
 
         const hashedPassword = password ? bcrypt.hashSync(password, 10) : undefined;
 
-        // Proibido alterar esses campos
-        const camposProibidos = ['role', 'created_at', 'updated_at', 'updated_by'];
+        const camposProibidos = ['created_at', 'updated_at', 'updated_by'];
         for (const campo of camposProibidos) {
           if (req.body.hasOwnProperty(campo)) {
             return next(
@@ -226,7 +237,6 @@ router.put(
           }
         }
 
-        // Definindo os campos a serem atualizados
         const updateFields: any = {
           first_name,
           last_name,
@@ -249,6 +259,10 @@ router.put(
           updated_by: userId,
         };
 
+        if (requestedRoleChange !== undefined) {
+          updateFields.role = requestedRoleChange;
+        }
+
         const setValues = Object.entries(updateFields)
           .filter(([_, value]) => value !== undefined && value !== null)
           .map(([key]) => `${key} = ?`);
@@ -257,78 +271,57 @@ router.put(
           .filter(([_, value]) => value !== undefined && value !== null)
           .map(([_, value]) => value);
 
-          if (setValues.length === 0) {
-            return next(createError(400, 'Nenhum campo válido fornecido para atualização.'));
-          }
-          
-          // Verificar se o CPF já está sendo usado por outro usuário
-          if (cpf) {
-            db.query(
-              'SELECT COUNT(*) AS count FROM users WHERE cpf = ? AND id != ?',
-              [cpf, id],
-              (err: QueryError | null, result: any[]) => {
-                if (err) {
-                  console.error('Erro ao verificar CPF:', err.message);
-                  return next(createError(500, 'Erro ao verificar CPF'));
-                }
-          
-                if (result[0].count > 0) {
-                  return next(createError(400, 'O CPF informado já está em uso.'));
-                }
-          
-                // Se o CPF não existir, adiciona o ID ao final da lista de valores
-                userValues.push(id);
-          
-                // Construindo a query de atualização
-                const updateQuery = `
-                  UPDATE users SET 
-                  ${setValues.join(', ')}
-                  WHERE id = ?
-                `;
-          
-                db.query(updateQuery, userValues, (err: QueryError | null, result: any) => {
-                  if (err) {
-                    console.error('Erro ao atualizar usuário:', err.message);
-                    return next(createError(500, 'Erro ao atualizar usuário'));
-                  }
-          
-                  if (result.affectedRows === 0) {
-                    return next(createError(404, 'Usuário não encontrado'));
-                  }
-          
-                  console.log('Usuário atualizado com sucesso:', id);
-                  res.status(200).json({ message: 'Usuário atualizado com sucesso', userId: id });
-                });
-              }
-            );
-          } else {
-            // Se não há CPF para validar, prossegue com a atualização
-            userValues.push(id);
-          
-            const updateQuery = `
-              UPDATE users SET 
-              ${setValues.join(', ')}
-              WHERE id = ?
-            `;
-          
-            db.query(updateQuery, userValues, (err: QueryError | null, result: any) => {
+        if (setValues.length === 0) {
+          return next(createError(400, 'Nenhum campo válido fornecido para atualização.'));
+        }
+
+        const doUpdate = () => {
+          userValues.push(id);
+          const updateQuery = `
+            UPDATE users SET 
+            ${setValues.join(', ')}
+            WHERE id = ?
+          `;
+          db.query(updateQuery, userValues, (err: QueryError | null, result: any) => {
+            if (err) {
+              console.error('Erro ao atualizar usuário:', err.message);
+              return next(createError(500, 'Erro ao atualizar usuário'));
+            }
+
+            if (result.affectedRows === 0) {
+              return next(createError(404, 'Usuário não encontrado'));
+            }
+
+            console.log('Usuário atualizado com sucesso:', id);
+            res.status(200).json({ message: 'Usuário atualizado com sucesso', userId: id });
+          });
+        };
+
+        if (cpf) {
+          db.query(
+            'SELECT COUNT(*) AS count FROM users WHERE cpf = ? AND id != ?',
+            [cpf, id],
+            (err: QueryError | null, result: any[]) => {
               if (err) {
-                console.error('Erro ao atualizar usuário:', err.message);
-                return next(createError(500, 'Erro ao atualizar usuário'));
+                console.error('Erro ao verificar CPF:', err.message);
+                return next(createError(500, 'Erro ao verificar CPF'));
               }
-          
-              if (result.affectedRows === 0) {
-                return next(createError(404, 'Usuário não encontrado'));
+
+              if (result[0].count > 0) {
+                return next(createError(400, 'O CPF informado já está em uso.'));
               }
-          
-              console.log('Usuário atualizado com sucesso:', id);
-              res.status(200).json({ message: 'Usuário atualizado com sucesso', userId: id });
-            });
-          }
-        }  
+
+              doUpdate();
+            }
+          );
+        } else {
+          doUpdate();
+        }
+      }
     );
   }
 );
+
 
 // Exporta o router para que possa ser importado em outros arquivos
 export default router;

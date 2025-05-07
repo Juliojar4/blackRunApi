@@ -1,18 +1,53 @@
 import express, { Request, Response, NextFunction } from 'express';
 import createError from 'http-errors';
 import db from '../database/db';
-import { body, validationResult } from 'express-validator';
 import { checkAuth } from '../middlewares/checkAuth';
 import { checkRole } from '../middlewares/checkRole';
-import { isValidCPF } from '../helpers/cpfHelper';
-import { sanitizeText } from '../helpers/sanitizeText';
-import { convertToDatabaseFormat } from '../helpers/dateUtils';
-
 const router = express.Router();
 
-// Rota para buscar todos os contatos do usuário logado
+// Nova Rota GET para obter todos os usuários (somente para admin)
 router.get(
-    '/contacts',
+  '/allcontacts',
+  checkAuth, // O usuário precisa estar autenticado
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const user = (req as any).user;
+    const userId = user.id;
+    const userRole = user.role;
+
+    try {
+      let query: string;
+      let params: any[] = [];
+
+      if (userRole === 'admin') {
+        // Admin pode ver todos os contatos
+        query = 'SELECT * FROM contacts';
+      } else {
+        // Usuários comuns só veem seus próprios contatos
+        query = 'SELECT * FROM contacts WHERE user_id = ?';
+        params = [userId];
+      }
+
+      const [contacts]: any[] = await db.promise().query(query, params);
+
+      if (contacts.length === 0) {
+        return next(createError(404, 'Nenhum contato encontrado.'));
+      }
+
+      res.status(200).json({
+        message: 'Contatos encontrados.',
+        data: contacts,
+      });
+    } catch (error) {
+      console.error('Erro ao buscar contatos:', error);
+      return next(createError(500, 'Erro interno ao buscar contatos.'));
+    }
+  }
+);
+
+
+// Rota para buscar todos os meus contatos do usuário logado
+router.get(
+    '/mycontacts',
     checkAuth, // O usuário precisa estar autenticado
     async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       const userId = (req as any).user.id; // ID do usuário logado

@@ -47,4 +47,27 @@ router.get(
   }
 );
 
+// Nova Rota GET para obter todos os usuários (somente para admin)
+router.get(
+  '/users',
+  checkAuth,
+  checkRole(['admin']),  // Apenas admin pode acessar
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const [rows]: any[] = await db.promise().query(
+        'SELECT id, first_name, last_name, email, cpf, address, house_number, neighborhood, postal_code, city, state, country, phone, emergency_contact_phone, emergency_contact_name, birth_date, gender, marketing_opt_in, role FROM users'
+      );
+
+      if (!rows || rows.length === 0) {
+        return next(createError(404, 'Nenhum usuário encontrado.'));
+      }
+
+      res.status(200).json({ users: rows });
+    } catch (error) {
+      console.error('Erro ao buscar usuários:', error);
+      return next(createError(500, 'Erro interno ao buscar usuários.'));
+    }
+  }
+);
+
 export default router;
