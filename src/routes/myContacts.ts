@@ -7,32 +7,42 @@ const router = express.Router();
 
 // Nova Rota GET para obter todos os usuários (somente para admin)
 router.get(
-  '/allcontacts',
+  '/allcontacts/:userId',
   checkAuth, // O usuário precisa estar autenticado
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const user = (req as any).user;
-    const userId = user.id;
-    const userRole = user.role;
+    const loggedUser = (req as any).user;
+    const loggedUserRole = loggedUser.role;
+    const loggedUserId = loggedUser.id;
+
+    const requestedUserId = req.params.userId;
+
+    // Log para mostrar que a API foi chamada
+    console.log(`API chamada para buscar contatos. Usuário logado: ${loggedUserId} (${loggedUserRole}), tentando acessar os contatos do usuário: ${requestedUserId}`);
 
     try {
       let query: string;
       let params: any[] = [];
 
-      if (userRole === 'admin') {
-        // Admin pode ver todos os contatos
-        query = 'SELECT * FROM contacts';
-      } else {
-        // Usuários comuns só veem seus próprios contatos
+      if (loggedUserRole === 'admin' || loggedUserId === requestedUserId) {
+        // Admins ou o próprio usuário podem ver os contatos
         query = 'SELECT * FROM contacts WHERE user_id = ?';
-        params = [userId];
+        params = [requestedUserId];
+
+        // Log para mostrar a consulta SQL
+        console.log(`Consulta SQL gerada: ${query} com parâmetros: ${JSON.stringify(params)}`);
+      } else {
+        // Usuário comum tentando acessar dados de outro usuário
+        return next(createError(403, 'Você não tem permissão para acessar os contatos deste usuário.'));
       }
 
       const [contacts]: any[] = await db.promise().query(query, params);
 
       if (contacts.length === 0) {
+        console.log(`Nenhum contato encontrado para o usuário ${requestedUserId}`);
         return next(createError(404, 'Nenhum contato encontrado.'));
       }
 
+      console.log(`Contatos encontrados para o usuário ${requestedUserId}: ${contacts.length} contatos`);
       res.status(200).json({
         message: 'Contatos encontrados.',
         data: contacts,
@@ -43,6 +53,7 @@ router.get(
     }
   }
 );
+
 
 
 // Rota para buscar todos os meus contatos do usuário logado
