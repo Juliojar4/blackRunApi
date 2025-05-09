@@ -5,6 +5,7 @@ import { body, validationResult } from 'express-validator';
 import { isValidCPF } from '../helpers/cpfHelper';
 import { sanitizeText } from '../helpers/sanitizeText';
 import bcrypt from 'bcrypt';
+import { checkAuthOptional } from '../middlewares/checkAuthOptional';
 
 const router = express.Router();
 
@@ -57,6 +58,8 @@ const validateAndSanitizeNewUser = [
       }
       return true;
     }),
+    
+  body('role').optional().isIn(['user', 'admin', 'events_owner']).withMessage('Função inválida'),
 
   body('address').optional().isString().withMessage('Endereço deve ser uma string'),
   body('house_number').optional().isNumeric().withMessage('Número da casa deve ser um número'),
@@ -75,14 +78,14 @@ const validateAndSanitizeNewUser = [
 
 router.post(
   '/newuser',
-  // Removido o checkAuth para permitir criar usuário sem estar logado
+  checkAuthOptional,
   validateAndSanitizeNewUser,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       const errorMessages = errors.array().map((error: any) => ({
-        field: error.param || 'Campo desconhecido',
-        message: error.msg || 'Erro desconhecido',
+        field: error.param,
+        message: error.msg,
       }));
 
       const errorDetail = errorMessages.map((err) => `${err.message}`).join(', ');
@@ -95,23 +98,37 @@ router.post(
     const {
       first_name, last_name, email, password, cpf, address, house_number,
       neighborhood, postal_code, city, state, country, phone,
-      emergency_contact_phone, emergency_contact_name, birth_date, gender, marketing_opt_in
+      emergency_contact_phone, emergency_contact_name, birth_date, gender, marketing_opt_in, role
     } = req.body;
 
     try {
-      // Verifica se já existe um usuário com o mesmo CPF
-      if (cpf) {
-        const checkExistingUserQuery = 'SELECT id FROM users WHERE cpf = ?';
-        const [existingUser]: any[] = await db.promise().query(checkExistingUserQuery, [cpf]);
-        if (existingUser && existingUser.length > 0) {
-          return next(createError(409, 'CPF inválido'));
+      // Se tentou definir um "role" customizado:
+      if (role && role !== 'user') {
+        const requester = (req as any).user;
+
+        if (!requester || requester.role !== 'admin') {
+          return next(createError(403, 'Apenas administradores podem definir um cargo'));
         }
       }
 
-      // Verifica se já existe um usuário com o mesmo email
-      const [existingEmail]: any[] = await db.promise().query('SELECT id FROM users WHERE email = ?', [email]);
-      if (existingEmail && existingEmail.length > 0) {
-        return next(createError(409, 'Email inválido'));
+      // Verifica CPF duplicado
+      if (cpf) {
+        const [existingUser]: any[] = await db.promise().query(
+          'SELECT id FROM users WHERE cpf = ?',
+          [cpf]
+        );
+        if (existingUser.length > 0) {
+          return next(createError(409, 'CPF já em uso'));
+        }
+      }
+
+      // Verifica e-mail duplicado
+      const [existingEmail]: any[] = await db.promise().query(
+        'SELECT id FROM users WHERE email = ?',
+        [email]
+      );
+      if (existingEmail.length > 0) {
+        return next(createError(409, 'Email já em uso'));
       }
 
       const hashedPassword = await bcrypt.hash(password, 12);
@@ -121,8 +138,8 @@ router.post(
           first_name, last_name, email, password, cpf, address, house_number,
           neighborhood, postal_code, city, state, country, phone,
           emergency_contact_phone, emergency_contact_name, birth_date,
-          gender, marketing_opt_in
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          gender, marketing_opt_in, role
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
 
       const values = [
@@ -144,6 +161,7 @@ router.post(
         birth_date || null,
         gender || null,
         marketing_opt_in !== undefined ? marketing_opt_in : null,
+        role && (req as any).user?.role === 'admin' ? role : 'user'
       ];
 
       await db.promise().query(insertQuery, values);
