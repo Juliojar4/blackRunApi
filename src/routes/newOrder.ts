@@ -41,7 +41,7 @@ function queryAsync(sql: string, params: any[] = []): Promise<any> {
   });
 }
 
-router.post('/neworder/', checkAuth, sanitizeOrderData, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/neworder', checkAuth, sanitizeOrderData, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { eventId, variationId, addonIds, coupon, contactId } = req.body;
     const userId = (req as any).user.id;

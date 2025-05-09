@@ -15,25 +15,25 @@ const validateAndSanitizeEditContact = [
   body('first_name')
     .optional()
     .isLength({ min: 1 })
-    .withMessage('Nome não pode ser vazio.')
+    .withMessage('Nome não pode ser vazio')
     .isAlpha('pt-BR', { ignore: ' ' })
-    .withMessage('Nome deve conter apenas letras.')
+    .withMessage('Nome deve conter apenas letras')
     .customSanitizer((value) => sanitizeText(value)),
 
   body('last_name')
     .optional()
     .isLength({ min: 1 })
-    .withMessage('Sobrenome não pode ser vazio.')
+    .withMessage('Sobrenome não pode ser vazio')
     .isAlpha('pt-BR', { ignore: ' ' })
-    .withMessage('Sobrenome deve conter apenas letras.')
+    .withMessage('Sobrenome deve conter apenas letras')
     .customSanitizer((value) => sanitizeText(value)),
 
   body('cpf')
     .optional()
     .isLength({ min: 11, max: 11 })
-    .withMessage('CPF deve ter exatamente 11 caracteres.')
+    .withMessage('CPF deve ter exatamente 11 caracteres')
     .isNumeric()
-    .withMessage('CPF deve conter apenas números.')
+    .withMessage('CPF deve conter apenas números')
     .custom((value) => {
       if (!isValidCPF(value)) {
         throw new Error('CPF inválido');
@@ -50,7 +50,7 @@ const validateAndSanitizeEditContact = [
         const match = value.match(regex);
 
         if (!match) {
-          throw new Error('Formato de data de nascimento inválido. Use dd-MM-yyyy.');
+          throw new Error('Formato de data de nascimento inválido. Use DD-MM-YYYY');
         }
 
         const day = parseInt(match[1], 10);
@@ -60,17 +60,17 @@ const validateAndSanitizeEditContact = [
         const date = new Date(year, month, day);
 
         if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
-          throw new Error('Data de nascimento inválida.');
+          throw new Error('Data de nascimento inválida');
         }
 
         const today = new Date();
         const age = today.getFullYear() - year - (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day) ? 1 : 0);
 
         if (age > 120) {
-          throw new Error('Data de nascimento inválida: idade acima de 120 anos.');
+          throw new Error('Data de nascimento inválida: idade acima de 120 anos');
         }
         if (age < 0) {
-          throw new Error('Data de nascimento inválida: data no futuro.');
+          throw new Error('Data de nascimento inválida: data no futuro');
         }
       }
       return true;
@@ -79,30 +79,30 @@ const validateAndSanitizeEditContact = [
   body('gender')
     .optional()
     .isIn(['M', 'F'])
-    .withMessage('Gênero deve ser "M" ou "F".'),
+    .withMessage('Gênero deve ser "M" ou "F"'),
 
   body('phone')
     .optional()
     .isMobilePhone('pt-BR')
-    .withMessage('Telefone inválido.')
+    .withMessage('Telefone inválido')
     .customSanitizer((value) => sanitizeText(value)),
 
   body('email')
     .optional()
     .isEmail()
-    .withMessage('Email inválido.')
+    .withMessage('Email inválido')
     .normalizeEmail(),
 
   body('emergency_contact_name')
     .optional()
     .isLength({ min: 1 })
-    .withMessage('Nome do contato de emergência não pode ser vazio.')
+    .withMessage('Nome do contato de emergência não pode ser vazio')
     .customSanitizer((value) => sanitizeText(value)),
 
   body('emergency_contact_phone')
     .optional()
     .isMobilePhone('pt-BR')
-    .withMessage('Telefone do contato de emergência inválido.')
+    .withMessage('Telefone do contato de emergência inválido')
     .customSanitizer((value) => sanitizeText(value)),
 ];
 
@@ -157,7 +157,7 @@ router.put(
       const [checkContact]: any[] = await db.promise().query(checkContactQuery, queryParams);
 
       if (!checkContact || checkContact.length === 0) {
-        return next(createError(404, 'Contato não encontrado ou você não tem permissão para editá-lo.'));
+        return next(createError(404, 'Contato não encontrado ou você não tem permissão para editá-lo'));
       }
 
       // Se foi enviado CPF novo, verificar se ele não existe em outro contato
@@ -174,7 +174,7 @@ router.put(
         const [cpfCheck]: any[] = await db.promise().query(cpfCheckQuery, queryParams);
       
         if (cpfCheck && cpfCheck.length > 0) {
-          return next(createError(409, 'Você já possui um contato com esse CPF.'));
+          return next(createError(409, 'Você já possui um contato com esse CPF'));
         }
       }
       
@@ -222,7 +222,7 @@ router.put(
       }
 
       if (updates.length === 0) {
-        return next(createError(400, 'Nenhum dado para atualizar.'));
+        return next(createError(400, 'Nenhum dado para atualizar'));
       }
 
       values.push(contactId); // Para o WHERE id = ?
@@ -233,10 +233,10 @@ router.put(
 
       console.log(`Contato ${contactId} atualizado pelo usuário ${userId}`);
 
-      res.status(200).json({ message: 'Contato atualizado com sucesso.' });
+      res.status(200).json({ message: 'Contato atualizado com sucesso' });
     } catch (error) {
       console.error('Erro interno ao editar contato:', error);
-      return next(createError(500, 'Erro interno ao editar contato.'));
+      return next(createError(500, 'Erro interno ao editar contato'));
     }
   }
 );

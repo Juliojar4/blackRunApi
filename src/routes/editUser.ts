@@ -2,11 +2,10 @@ import express, { Request, Response, NextFunction } from 'express';
 import createError from 'http-errors';
 import bcrypt from 'bcrypt';
 import db from '../database/db';
-import { QueryError } from 'mysql2';
 import dotenv from 'dotenv';
 
-import { body, header, cookie, validationResult } from 'express-validator';
-import sanitizeHtml from 'sanitize-html';
+import { body, validationResult } from 'express-validator';
+import { sanitizeText } from '../helpers/sanitizeText';
 
 //middlewares
 import { checkAuth } from '../middlewares/checkAuth';
@@ -18,100 +17,85 @@ dotenv.config();
 
 const router = express.Router();
 
-
 // Função de sanitização e validação
 const validateAndSanitizeUserEdit = [
-  // Validação do ID do usuário (garante que seja composto apenas por números)
+  // Validação do ID do usuário
   (req: Request, res: Response, next: NextFunction) => {
     const { id } = req.params;
-    // Verifica se o ID contém apenas números
     if (!/^\d+$/.test(id)) {
-      return next(createError(400, 'ID do usuário deve conter apenas números.'));
+      return next(createError(400, 'ID do usuário deve conter apenas números'));
     }
-    req.params.id = id.trim(); // Sanitiza o ID, removendo quaisquer caracteres indesejados
+    req.params.id = id.trim();
     next();
   },
 
-  // Validação e sanitização dos campos do corpo da requisição
+  // Validação e sanitização dos campos
   body('first_name')
     .optional()
     .isLength({ min: 3, max: 100 })
-    .withMessage('Nome deve ter entre 3 e 100 caracteres.')
+    .withMessage('Nome deve ter entre 3 e 100 caracteres')
     .isAlpha('pt-BR', { ignore: ' ' })
-    .withMessage('Nome deve conter apenas letras.')
-    .customSanitizer((value) => sanitizeHtml(value)), // Sanitiza para evitar XSS
+    .withMessage('Nome deve conter apenas letras')
+    .customSanitizer((value) => sanitizeText(value)),
 
   body('last_name')
     .optional()
     .isLength({ min: 3, max: 100 })
-    .withMessage('Sobrenome deve ter entre 3 e 100 caracteres.')
+    .withMessage('Sobrenome deve ter entre 3 e 100 caracteres')
     .isAlpha('pt-BR', { ignore: ' ' })
-    .withMessage('Sobrenome deve conter apenas letras.')
-    .customSanitizer((value) => sanitizeHtml(value)), // Sanitiza para evitar XSS
+    .withMessage('Sobrenome deve conter apenas letras')
+    .customSanitizer((value) => sanitizeText(value)),
 
-  body('email').optional().isEmail().withMessage('Email inválido.').normalizeEmail(), // Normaliza o e-mail
+  body('email')
+    .optional()
+    .isEmail()
+    .withMessage('E-mail inválido')
+    .normalizeEmail(),
+
   body('password')
     .optional()
-    .isLength({ min: 8, max: 20 })
-    .withMessage('A senha deve ter entre 8 e 20 caracteres.')
-    .matches(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/)
-    .withMessage('A senha deve conter letras e números.'),
+    .isLength({ min: 8 })
+    .withMessage('A senha deve ter pelo menos 8 caracteres')
+    .matches(/[A-Z]/)
+    .withMessage('A senha deve conter pelo menos uma letra maiúscula')
+    .matches(/[a-z]/)
+    .withMessage('A senha deve conter pelo menos uma letra minúscula')
+    .matches(/[0-9]/)
+    .withMessage('A senha deve conter pelo menos um número')
+    .matches(/[@$!%*?&]/)
+    .withMessage('A senha deve conter pelo menos um caractere especial'),
 
   body('cpf')
     .optional()
     .isLength({ min: 11, max: 11 })
-    .withMessage('CPF deve ter exatamente 11 dígitos.')
+    .withMessage('CPF deve ter exatamente 11 caracteres')
     .isNumeric()
-    .withMessage('CPF deve conter apenas números.')
-    .customSanitizer((value) => sanitizeHtml(value)), // Sanitiza para evitar XSS
+    .withMessage('CPF deve conter apenas números')
+    .custom((value) => {
+      if (!isValidCPF(value)) {
+        throw new Error('CPF inválido');
+      }
+      return true;
+    }),
 
-  body('address')
+  body('address').optional().isString().withMessage('Endereço deve ser uma string'),
+  body('house_number').optional().isNumeric().withMessage('Número da casa deve ser um número'),
+  body('neighborhood').optional().isString().withMessage('Bairro deve ser uma string'),
+  body('postal_code').optional().isPostalCode('BR').withMessage('CEP inválido'),
+  body('city').optional().isString().withMessage('Cidade deve ser uma string'),
+  body('state').optional().isLength({ min: 2, max: 2 }).withMessage('Estado deve ter 2 letras'),
+  body('country').optional().isString().withMessage('País deve ser uma string'),
+  body('phone').optional().isMobilePhone('pt-BR').withMessage('Telefone inválido'),
+  body('emergency_contact_phone').optional().isMobilePhone('pt-BR').withMessage('Telefone de emergência inválido'),
+  body('emergency_contact_name').optional().isString().withMessage('Nome do contato de emergência deve ser uma string'),
+  body('birth_date').optional().isDate().withMessage('Data de nascimento inválida'),
+  body('gender').optional().isIn(['M', 'F']).withMessage('Gênero deve ser "M" ou "F"'),
+  body('marketing_opt_in').optional().isBoolean().withMessage('A opção de marketing deve ser booleana'),
+  
+  body('role')
     .optional()
-    .trim()
-    .customSanitizer((value) => sanitizeHtml(value)),
-
-  body('house_number')
-    .optional()
-    .isNumeric()
-    .withMessage('Número da casa deve ser um valor numérico.'),
-
-  body('neighborhood')
-    .optional()
-    .trim()
-    .customSanitizer((value) => sanitizeHtml(value)),
-
-  body('postal_code').optional().isPostalCode('BR').withMessage('CEP inválido.'),
-
-  body('city')
-    .optional()
-    .trim()
-    .customSanitizer((value) => sanitizeHtml(value)),
-
-  body('state')
-    .optional()
-    .trim()
-    .customSanitizer((value) => sanitizeHtml(value)),
-
-  body('country')
-    .optional()
-    .trim()
-    .customSanitizer((value) => sanitizeHtml(value)),
-
-  // Adicionando a validação do campo phone
-  body('phone')
-    .optional()
-    .isNumeric()
-    .withMessage('Telefone inválido.')
-    .isLength({ min: 10, max: 12 })
-    .withMessage('Telefone deve ter entre 10 e 12 dígitos.'), // Aceita 10, 11 ou 12 dígitos
-
-  // Adicionando a validação do campo emergency_contact_phone com 10, 11 ou 12 dígitos
-  body('emergency_contact_phone')
-    .optional()
-    .isNumeric()
-    .withMessage('Telefone de contato de emergência inválido.')
-    .isLength({ min: 10, max: 12 })
-    .withMessage('Telefone de contato de emergência deve ter entre 10 e 12 dígitos.'),
+    .isIn(['admin', 'events_owner', 'user'])
+    .withMessage('Cargo inválido. Valores permitidos: admin, events_owner, user'),
 ];
 
 // Rota para editar as informações do usuário
@@ -122,170 +106,149 @@ router.put(
   validateAndSanitizeUserEdit,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const errors = validationResult(req);
-
-    // Se houver erros de validação, retornamos um erro com detalhes
     if (!errors.isEmpty()) {
-      return next(
-        createError(400, {
-          message: 'Erro de validação',
-          errors: errors.array(),
-        })
-      );
+      const errorMessages = errors.array().map((error: any) => ({
+        field: error.param || 'Campo desconhecido',
+        message: error.msg || 'Erro desconhecido',
+      }));
+
+      const errorDetail = errorMessages.map((err) => `${err.message}`).join(', ');
+      return next(createError(400, {
+        message: `Erro de validação: ${errorDetail}`,
+        errors: errorMessages,
+      }));
     }
 
-    const { cpf } = req.body;
-
-    // Verifica se o CPF é válido
-    if (cpf && !isValidCPF(cpf)) {
-      return next(createError(400, 'CPF inválido.'));
-    }
-
+    const { cpf, role: requestedRoleChange } = req.body;
     const { id } = req.params;
-    const userId = (req as any).user.id; // 'user' foi decodificado pelo middleware checkAuth
+    const userId = (req as any).user.id;
     const requesterRole = (req as any).user.role;
 
-    // Verifica se o usuário tem permissão para editar a conta
+    // Verifica permissões
     if (userId !== parseInt(id, 10) && requesterRole !== 'admin') {
-      return next(createError(403, 'Você só pode editar a própria conta.'));
+      return next(createError(403, 'Você só pode editar a própria conta'));
     }
 
-    // Verifica se o usuário está tentando alterar a senha de outro usuário, o que é restrito
     if (req.body.password && userId !== parseInt(id, 10) && requesterRole !== 'admin') {
-      return next(
-        createError(403, 'Você não tem permissão para alterar a senha de outro usuário.')
-      );
+      return next(createError(403, 'Você não tem permissão para alterar a senha de outro usuário'));
     }
 
-    // Busca o usuário alvo
-    db.query(
-      'SELECT role FROM users WHERE id = ?',
-      [id],
-      async (err: QueryError | null, result: any[]) => {
-        if (err) return next(createError(500, 'Erro ao verificar o cargo do usuário alvo'));
-        if (result.length === 0) return next(createError(404, 'Usuário não encontrado'));
-
-        const targetRole = result[0].role;
-
-        // Regras de permissão
-        if (userId != id && requesterRole === 'user') {
-          return next(createError(403, 'Você só pode editar a própria conta.'));
-        }
-
-        if (userId != id && requesterRole === 'events_owner') {
-          return next(createError(403, 'Você só pode editar a própria conta.'));
-        }
-
-        // Campos a serem atualizados
-        const {
-          first_name,
-          last_name,
-          email,
-          password,
-          cpf,       
-          address,
-          house_number,
-          neighborhood,
-          postal_code,
-          city,
-          state,
-          country,
-          phone,
-          emergency_contact_phone,
-          emergency_contact_name,
-          birth_date,
-          gender,
-          marketing_opt_in,
-        } = req.body;
-
-        // Se nenhum campo for enviado, retorna erro
-        if (Object.keys(req.body).length === 0) {
-          return next(createError(400, 'Pelo menos um campo precisa ser enviado para a edição'));
-        }
-
-        const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/;
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (
-          (first_name && (first_name.length < 3 || first_name.length > 100)) ||
-          (last_name && (last_name.length < 3 || last_name.length > 100)) ||
-          (password && !passwordRegex.test(password)) ||
-          (email && !emailRegex.test(email))
-        ) {
-          return next(createError(400, 'Dados inválidos ou incompletos.'));
-        }
-
-        const hashedPassword = password ? bcrypt.hashSync(password, 10) : undefined;
-
-        // Proibido alterar esses campos
-        const camposProibidos = ['role', 'created_at', 'updated_at', 'updated_by'];
-        for (const campo of camposProibidos) {
-          if (req.body.hasOwnProperty(campo)) {
-            return next(
-              createError(400, `O campo '${campo}' não pode ser alterado por esta rota.`)
-            );
-          }
-        }
-
-        // Definindo os campos a serem atualizados
-        const updateFields: any = {
-          first_name,
-          last_name,
-          password: hashedPassword,
-          email,
-          cpf,
-          address,
-          house_number,
-          neighborhood,
-          postal_code,
-          city,
-          state,
-          country,
-          phone,
-          emergency_contact_phone,
-          emergency_contact_name,
-          birth_date,
-          gender,
-          marketing_opt_in,
-          updated_by: userId,
-        };
-
-        const setValues = Object.entries(updateFields)
-          .filter(([_, value]) => value !== undefined && value !== null)
-          .map(([key]) => `${key} = ?`);
-
-        const userValues = Object.entries(updateFields)
-          .filter(([_, value]) => value !== undefined && value !== null)
-          .map(([_, value]) => value);
-
-        if (setValues.length === 0) {
-          return next(createError(400, 'Nenhum campo válido fornecido para atualização.'));
-        }
-
-        userValues.push(id);
-
-        const updateQuery = `
-        UPDATE users SET 
-        ${setValues.join(', ')}
-        WHERE id = ?
-      `;
-
-        db.query(updateQuery, userValues, (err: QueryError | null, result: any) => {
-          if (err) {
-            console.error('Erro ao atualizar usuário:', err.message);
-            return next(createError(500, 'Erro ao atualizar usuário'));
-          }
-
-          if (result.affectedRows === 0) {
-            return next(createError(404, 'Usuário não encontrado'));
-          }
-
-          console.log('Usuário atualizado com sucesso:', id);
-          res.status(200).json({ message: 'Usuário atualizado com sucesso', userId: id });
-        });
+    try {
+      // Verifica se o usuário existe
+      const [user]: any[] = await db.promise().query('SELECT role FROM users WHERE id = ?', [id]);
+      if (user.length === 0) {
+        return next(createError(404, 'Usuário não encontrado'));
       }
-    );
+
+      const targetRole = user[0].role;
+
+      // Verifica permissões específicas por role
+      if (userId != id && requesterRole === 'user') {
+        return next(createError(403, 'Você só pode editar a própria conta'));
+      }
+
+      if (userId != id && requesterRole === 'events_owner') {
+        return next(createError(403, 'Você só pode editar a própria conta'));
+      }
+
+      // Verifica alteração de role
+      if (requestedRoleChange !== undefined) {
+        if (requesterRole !== 'admin') {
+          return next(createError(403, 'Apenas administradores podem alterar o cargo de um usuário'));
+        }
+
+        if (parseInt(id, 10) === userId) {
+          return next(createError(403, 'Um administrador não pode alterar seu próprio cargo'));
+        }
+      }
+
+      // Verifica campos proibidos
+      const camposProibidos = ['created_at', 'updated_at', 'updated_by'];
+      for (const campo of camposProibidos) {
+        if (req.body.hasOwnProperty(campo)) {
+          return next(createError(400, `O campo '${campo}' não pode ser alterado por esta rota`));
+        }
+      }
+
+      // Verifica CPF duplicado se estiver sendo alterado
+      if (cpf) {
+        const [existingCpf]: any[] = await db.promise().query(
+          'SELECT id FROM users WHERE cpf = ? AND id != ?',
+          [cpf, id]
+        );
+        if (existingCpf.length > 0) {
+          return next(createError(409, 'O CPF informado já está em uso'));
+        }
+      }
+
+      // Prepara os campos para atualização
+      const {
+        first_name, last_name, email, password,
+        address, house_number, neighborhood, postal_code,
+        city, state, country, phone, emergency_contact_phone,
+        emergency_contact_name, birth_date, gender, marketing_opt_in
+      } = req.body;
+
+      const updateFields: any = {
+        first_name,
+        last_name,
+        email,
+        cpf,
+        address,
+        house_number,
+        neighborhood,
+        postal_code,
+        city,
+        state,
+        country,
+        phone,
+        emergency_contact_phone,
+        emergency_contact_name,
+        birth_date,
+        gender,
+        marketing_opt_in,
+        updated_by: userId,
+      };
+
+      if (password) {
+        updateFields.password = await bcrypt.hash(password, 12);
+      }
+
+      if (requestedRoleChange !== undefined) {
+        updateFields.role = requestedRoleChange;
+      }
+
+      // Remove campos undefined/null
+      Object.keys(updateFields).forEach(key => {
+        if (updateFields[key] === undefined || updateFields[key] === null) {
+          delete updateFields[key];
+        }
+      });
+
+      if (Object.keys(updateFields).length === 0) {
+        return next(createError(400, 'Nenhum campo válido fornecido para atualização'));
+      }
+
+      // Executa a atualização
+      const setValues = Object.keys(updateFields).map(key => `${key} = ?`).join(', ');
+      const values = Object.values(updateFields);
+      values.push(id);
+
+      const [result]: any = await db.promise().query(
+        `UPDATE users SET ${setValues} WHERE id = ?`,
+        values
+      );
+
+      if (result.affectedRows === 0) {
+        return next(createError(404, 'Usuário não encontrado'));
+      }
+
+      res.status(200).json({ message: 'Usuário atualizado com sucesso', userId: id });
+    } catch (error) {
+      console.error('Erro ao atualizar usuário:', error);
+      return next(createError(500, 'Erro interno ao atualizar usuário'));
+    }
   }
 );
 
-// Exporta o router para que possa ser importado em outros arquivos
 export default router;

@@ -1,106 +1,177 @@
 import express, { Request, Response, NextFunction } from 'express';
 import createError from 'http-errors';
-import bcrypt from 'bcrypt';
 import db from '../database/db';
-import { QueryError } from 'mysql2';
-import dotenv from 'dotenv';
-
-import { body, header, cookie, validationResult } from 'express-validator';
-import sanitizeHtml from 'sanitize-html';
-
-dotenv.config();
+import { body, validationResult } from 'express-validator';
+import { isValidCPF } from '../helpers/cpfHelper';
+import { sanitizeText } from '../helpers/sanitizeText';
+import bcrypt from 'bcrypt';
+import { checkAuthOptional } from '../middlewares/checkAuthOptional';
 
 const router = express.Router();
 
-// Função de sanitização e validação do corpo da requisição
+// Função de validação e sanitização para criação de usuário
 const validateAndSanitizeNewUser = [
   body('first_name')
-    .isLength({ min: 1 })
-    .withMessage('Nome não pode ser vazio.')
+    .exists({ checkNull: true, checkFalsy: true })
+    .withMessage('Nome é obrigatório')
     .isAlpha('pt-BR', { ignore: ' ' })
-    .withMessage('Nome deve conter apenas letras.')
-    .customSanitizer((value) => sanitizeHtml(value)), // Remove caracteres especiais para evitar XSS
+    .withMessage('Nome deve conter apenas letras')
+    .customSanitizer((value) => sanitizeText(value)),
 
   body('last_name')
-    .isLength({ min: 1 })
-    .withMessage('Sobrenome não pode ser vazio.')
+    .exists({ checkNull: true, checkFalsy: true })
+    .withMessage('Sobrenome é obrigatório')
     .isAlpha('pt-BR', { ignore: ' ' })
-    .withMessage('Sobrenome deve conter apenas letras.')
-    .customSanitizer((value) => sanitizeHtml(value)), // Remove caracteres especiais para evitar XSS
+    .withMessage('Sobrenome deve conter apenas letras')
+    .customSanitizer((value) => sanitizeText(value)),
 
-  body('email').isEmail().withMessage('E-mail inválido.').normalizeEmail(), // Normaliza o e-mail (ex: converte para minúsculo)
+  body('email')
+    .exists({ checkNull: true, checkFalsy: true })
+    .withMessage('E-mail é obrigatório')
+    .isEmail()
+    .withMessage('E-mail inválido')
+    .normalizeEmail(),
 
-  body('password').isLength({ min: 6 }).withMessage('A senha deve ter pelo menos 6 caracteres.'),
+  body('password')
+    .exists({ checkNull: true, checkFalsy: true })
+    .withMessage('Senha é obrigatória')
+    .isLength({ min: 8 })
+    .withMessage('A senha deve ter pelo menos 8 caracteres')
+    .matches(/[A-Z]/)
+    .withMessage('A senha deve conter pelo menos uma letra maiúscula')
+    .matches(/[a-z]/)
+    .withMessage('A senha deve conter pelo menos uma letra minúscula')
+    .matches(/[0-9]/)
+    .withMessage('A senha deve conter pelo menos um número')
+    .matches(/[@$!%*?&]/)
+    .withMessage('A senha deve conter pelo menos um caractere especial'),
+
+  body('cpf')
+    .optional()
+    .isLength({ min: 11, max: 11 })
+    .withMessage('CPF deve ter exatamente 11 caracteres')
+    .isNumeric()
+    .withMessage('CPF deve conter apenas números')
+    .custom((value) => {
+      if (!isValidCPF(value)) {
+        throw new Error('CPF inválido');
+      }
+      return true;
+    }),
+    
+  body('role').optional().isIn(['user', 'admin', 'events_owner']).withMessage('Função inválida'),
+
+  body('address').optional().isString().withMessage('Endereço deve ser uma string'),
+  body('house_number').optional().isNumeric().withMessage('Número da casa deve ser um número'),
+  body('neighborhood').optional().isString().withMessage('Bairro deve ser uma string'),
+  body('postal_code').optional().isPostalCode('BR').withMessage('CEP inválido'),
+  body('city').optional().isString().withMessage('Cidade deve ser uma string'),
+  body('state').optional().isLength({ min: 2, max: 2 }).withMessage('Estado deve ter 2 letras'),
+  body('country').optional().isString().withMessage('País deve ser uma string'),
+  body('phone').optional().isMobilePhone('pt-BR').withMessage('Telefone inválido'),
+  body('emergency_contact_phone').optional().isMobilePhone('pt-BR').withMessage('Telefone de emergência inválido'),
+  body('emergency_contact_name').optional().isString().withMessage('Nome do contato de emergência deve ser uma string'),
+  body('birth_date').optional().isDate().withMessage('Data de nascimento inválida'),
+  body('gender').optional().isIn(['M', 'F']).withMessage('Gênero deve ser "M" ou "F"'),
+  body('marketing_opt_in').optional().isBoolean().withMessage('A opção de marketing deve ser booleana'),
 ];
 
-// Rota para registrar um novo usuário
 router.post(
   '/newuser',
+  checkAuthOptional,
   validateAndSanitizeNewUser,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const errors = validationResult(req);
-
-    // Se houver erros de validação, retornamos um erro com detalhes
     if (!errors.isEmpty()) {
-      return next(
-        createError(400, {
-          message: 'Erro de validação',
-          errors: errors.array(),
-        })
-      );
+      const errorMessages = errors.array().map((error: any) => ({
+        field: error.param,
+        message: error.msg,
+      }));
+
+      const errorDetail = errorMessages.map((err) => `${err.message}`).join(', ');
+      return next(createError(400, {
+        message: `Erro de validação: ${errorDetail}`,
+        errors: errorMessages,
+      }));
     }
 
-    const { first_name, last_name, email, password } = req.body;
+    const {
+      first_name, last_name, email, password, cpf, address, house_number,
+      neighborhood, postal_code, city, state, country, phone,
+      emergency_contact_phone, emergency_contact_name, birth_date, gender, marketing_opt_in, role
+    } = req.body;
 
     try {
-      // Primeiro, verificar se o email já existe
-      const checkEmailQuery = 'SELECT id FROM users WHERE email = ?';
-      db.query(checkEmailQuery, [email], (err: QueryError | null, result: any) => {
-        if (err) {
-          console.error('Erro ao verificar email:', err);
-          return next(createError(500, 'Erro ao verificar se o email é válido.'));
+      // Se tentou definir um "role" customizado:
+      if (role && role !== 'user') {
+        const requester = (req as any).user;
+
+        if (!requester || requester.role !== 'admin') {
+          return next(createError(403, 'Apenas administradores podem definir um cargo'));
         }
+      }
 
-        if (result.length > 0) {
-          // Email já existe, retorna erro 409
-          return next(createError(409, 'Não foi possível criar conta com esse email.'));
+      // Verifica CPF duplicado
+      if (cpf) {
+        const [existingUser]: any[] = await db.promise().query(
+          'SELECT id FROM users WHERE cpf = ?',
+          [cpf]
+        );
+        if (existingUser.length > 0) {
+          return next(createError(409, 'CPF já em uso'));
         }
+      }
 
-        // Se o email não existe, continua com a criação do usuário
-        const hashedPassword = bcrypt.hashSync(password, 10);
+      // Verifica e-mail duplicado
+      const [existingEmail]: any[] = await db.promise().query(
+        'SELECT id FROM users WHERE email = ?',
+        [email]
+      );
+      if (existingEmail.length > 0) {
+        return next(createError(409, 'Email já em uso'));
+      }
 
-        const query = `
+      const hashedPassword = await bcrypt.hash(password, 12);
+
+      const insertQuery = `
         INSERT INTO users (
-          first_name, last_name, email, password, role
-        ) VALUES (?, ?, ?, ?, ?)
+          first_name, last_name, email, password, cpf, address, house_number,
+          neighborhood, postal_code, city, state, country, phone,
+          emergency_contact_phone, emergency_contact_name, birth_date,
+          gender, marketing_opt_in, role
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
 
-        const values = [
-          first_name,
-          last_name,
-          email,
-          hashedPassword,
-          'user', // Sempre 'user' por padrão
-        ];
+      const values = [
+        first_name,
+        last_name,
+        email,
+        hashedPassword,
+        cpf || null,
+        address || null,
+        house_number || null,
+        neighborhood || null,
+        postal_code || null,
+        city || null,
+        state || null,
+        country || null,
+        phone || null,
+        emergency_contact_phone || null,
+        emergency_contact_name || null,
+        birth_date || null,
+        gender || null,
+        marketing_opt_in !== undefined ? marketing_opt_in : null,
+        role && (req as any).user?.role === 'admin' ? role : 'user'
+      ];
 
-        db.query(query, values, (err: QueryError | null) => {
-          if (err) {
-            console.error('Erro ao registrar usuário:', err);
-            return next(createError(500, 'Erro ao registrar usuário.'));
-          }
+      await db.promise().query(insertQuery, values);
 
-          // Log de sucesso
-          console.log(`Novo usuário criado: ${first_name} ${last_name} - Email: ${email}`);
-
-          res.status(201).json({ message: 'Usuário registrado com sucesso!' });
-        });
-      });
+      res.status(201).json({ message: 'Usuário criado com sucesso' });
     } catch (error) {
-      console.error('Erro ao criar conta:', error);
-      return next(createError(500, 'Erro ao criar conta.'));
+      console.error('Erro interno ao criar usuário:', error);
+      return next(createError(500, 'Erro interno ao criar usuário'));
     }
   }
 );
 
-// Exporta o router para que possa ser importado em outros arquivos
 export default router;

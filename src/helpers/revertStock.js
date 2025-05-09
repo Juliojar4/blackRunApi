@@ -1,6 +1,4 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
-console.log('DB_HOST:', process.env.DB_HOST);
-
 const mysql = require('mysql2/promise');
 
 async function main() {
@@ -11,58 +9,49 @@ async function main() {
     database: process.env.DB_NAME,
   });
 
-  const [orders] = await db.execute(`
-    SELECT id, variation_id, addons, reservation_expiry, stock_reverted
-    FROM orders
-    WHERE status = 'on-hold'
+  // Busca carrinhos com status = 1 ativo e criados há mais de 15 minutos (sem considerar segundos)
+  const [carts] = await db.execute(`
+    SELECT id, variation_id, quantity, addon_ids, created_at, cart_hash
+    FROM carts
+    WHERE status = 1
+      AND created_at <= DATE_SUB(NOW(), INTERVAL 15 MINUTE)
   `);
 
-  if (orders.length === 0) {
-    console.log('Não há pedidos para reverter.');
+  if (carts.length === 0) {
+    console.log('Nenhum carrinho inativo com mais de 15 minuto encontrado.');
     await db.end();
     return;
   }
 
-  const now = new Date();
+  for (const cart of carts) {
+    console.log(`Revertendo estoque do carrinho ID ${cart.id}...`);
 
-  for (const order of orders) {
-    const reservationExpiry = new Date(order.reservation_expiry);
+    // Reverte estoque da variação
+    await db.execute(`
+      UPDATE variations 
+      SET tickets_available = tickets_available + ? 
+      WHERE id = ?
+    `, [cart.quantity, cart.variation_id]);
 
-    if (reservationExpiry <= now && !order.stock_reverted) {
-      console.log(`Revertendo estoque do pedido ID ${order.id}...`);
-
+    // Reverte addons, se existirem
+    const addonIds = JSON.parse(cart.addon_ids || '[]');
+    for (const addonId of addonIds) {
       await db.execute(`
-        UPDATE variations 
-        SET tickets_available = tickets_available + 1 
+        UPDATE addons 
+        SET quantity_available = quantity_available + 1 
         WHERE id = ?
-      `, [order.variation_id]);
-
-      const addons = JSON.parse(order.addons || '[]');
-      for (const addonId of addons) {
-        await db.execute(`
-          UPDATE addons 
-          SET quantity_available = quantity_available + 1 
-          WHERE id = ?
-        `, [addonId]);
-      }
-
-      await db.execute(`
-        UPDATE orders 
-        SET stock_reverted = TRUE 
-        WHERE id = ?
-      `, [order.id]);
-
-      console.log(`Pedido ${order.id}: estoque revertido com sucesso.`);
-    } else if (order.stock_reverted) {
-      console.log(`Pedido ${order.id}: estoque já foi revertido anteriormente.`);
-    } else {
-      console.log(`Pedido ${order.id} ainda está dentro do prazo.`);
+      `, [addonId]);
     }
+
+    // Deleta o carrinho após a criação do pedido usando cart_hash
+    await db.execute('DELETE FROM carts WHERE cart_hash = ?', [cart.cart_hash]);
+
+    console.log(`Carrinho ${cart.id}: estoque revertido e carrinho deletado.`);
   }
 
   await db.end();
 }
 
 main().catch(err => {
-  console.error('Erro ao reverter pedidos:', err);
+  console.error('Erro ao reverter estoque de carrinhos:', err);
 });
