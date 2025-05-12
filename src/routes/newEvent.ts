@@ -1,364 +1,283 @@
 import express, { Request, Response, NextFunction } from 'express';
 import createError from 'http-errors';
 import db from '../database/db';
-import dotenv from 'dotenv';
-
-import { body, header, cookie, validationResult } from 'express-validator';
-import sanitizeHtml from 'sanitize-html';
-
-//middlewares
+import { body, validationResult } from 'express-validator';
 import { checkAuth } from '../middlewares/checkAuth';
 import { checkRole } from '../middlewares/checkRole';
 
-dotenv.config();
 const router = express.Router();
 
-const sanitizeText = (value: string): string => {
-  if (typeof value !== 'string') {
-    return '';
-  }
-  // Remove tags HTML diretamente sem transformar em entidades
-  const noTags = value.replace(/<[^>]*>?/gm, ''); // remove qualquer tag HTML
-  // Remove qualquer caractere não alfanumérico (com acentos e espaço)
-  return noTags.replace(/[^a-zA-Z0-9á-úÁ-Ú\s]/g, '');
-};
-
-// Middleware de validação e sanitização dos dados do evento
 const validateAndSanitizeEventData = [
-  // Validação e sanitização do título
+  // Validação do título
   body('title')
-    .notEmpty()
-    .withMessage('Título é obrigatório.')
+    .exists({ checkNull: true, checkFalsy: true })
+    .withMessage('Título é obrigatório')
     .isString()
+    .withMessage('Título deve ser uma string')
     .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Título contém caracteres inválidos.'),
+    .isLength({ min: 3 })
+    .withMessage('Título deve ter pelo menos 3 caracteres'),
 
-  // Validação e sanitização da descrição
+  // Validação da descrição
   body('description')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Descrição contém caracteres inválidos.'),
+    .withMessage('Descrição deve ser uma string')
+    .trim(),
 
-  // Validação e sanitização do nome da localização
+  // Validação da localização
   body('location_name')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Nome da localização contém caracteres inválidos.'),
+    .withMessage('Nome da localização deve ser uma string')
+    .trim(),
 
-  // Validação e sanitização do nome do organizador
+  // Validação do organizador
   body('organizer_name')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Nome do organizador contém caracteres inválidos.'),
+    .withMessage('Nome do organizador deve ser uma string')
+    .trim(),
 
-  // Validação de telefone do organizador
+  // Validação do telefone
   body('organizer_phone')
     .optional()
-    .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} }))
-    .customSanitizer((value) => value.replace(/\D/g, '')) // Remove qualquer caractere não numérico
-    .withMessage('Telefone do organizador inválido. Apenas números são permitidos.'),
+    .isMobilePhone('pt-BR')
+    .withMessage('Telefone do organizador inválido'),
 
-  // Validação de URL do site do organizador
+  // Validação do site
   body('organizer_site')
     .optional()
     .isURL()
-    .trim()
-    .withMessage('URL do site do organizador inválida.')
-    .customSanitizer((value) => sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} })),
+    .withMessage('URL do site do organizador inválida'),
 
-  // Validação de imagem de destaque
+  // Validação da imagem
   body('highlight_image')
     .optional()
-    .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} })),
+    .isURL()
+    .withMessage('URL da imagem de destaque inválida'),
 
-  // Validação de datas no formato "YYYY-MM-DD HH:mm:ss"
+  // Validação das datas
   body('eventstart_datetime')
-    .notEmpty()
-    .withMessage('Data de início do evento é obrigatória.')
-    .isString()
-    .trim()
-    .matches(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
-    .withMessage('Data de início do evento deve estar no formato "YYYY-MM-DD HH:mm:ss".')
-    .customSanitizer((value) => sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} })),
+    .exists({ checkNull: true, checkFalsy: true })
+    .withMessage('Data de início é obrigatória')
+    .isISO8601()
+    .withMessage('Data de início deve estar no formato ISO8601 (YYYY-MM-DDTHH:MM:SS)'),
 
   body('eventend_datetime')
-    .notEmpty()
-    .withMessage('Data de término do evento é obrigatória.')
-    .isString()
-    .trim()
-    .matches(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
-    .withMessage('Data de término do evento deve estar no formato "YYYY-MM-DD HH:mm:ss".')
-    .customSanitizer((value) => sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} })),
+    .exists({ checkNull: true, checkFalsy: true })
+    .withMessage('Data de término é obrigatória')
+    .isISO8601()
+    .withMessage('Data de término deve estar no formato ISO8601 (YYYY-MM-DDTHH:MM:SS)'),
 
   body('opening_datetime')
     .optional()
-    .isString()
-    .trim()
-    .matches(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
-    .withMessage('Data de abertura deve estar no formato "YYYY-MM-DD HH:mm:ss".')
-    .customSanitizer((value) => sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} })),
+    .isISO8601()
+    .withMessage('Data de abertura deve estar no formato ISO8601 (YYYY-MM-DDTHH:MM:SS)'),
 
   body('closing_datetime')
     .optional()
-    .isString()
-    .trim()
-    .matches(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
-    .withMessage('Data de fechamento deve estar no formato "YYYY-MM-DD HH:mm:ss".')
-    .customSanitizer((value) => sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} })),
+    .isISO8601()
+    .withMessage('Data de fechamento deve estar no formato ISO8601 (YYYY-MM-DDTHH:MM:SS)'),
 
-  // Validação de outros campos de texto
+  // Validação de endereço
   body('address')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Endereço contém caracteres inválidos.'),
+    .withMessage('Endereço deve ser uma string')
+    .trim(),
 
   body('address_number')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Número de endereço contém caracteres inválidos.'),
+    .withMessage('Número do endereço deve ser uma string')
+    .trim(),
 
   body('address_neighborhood')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Bairro contém caracteres inválidos.'),
+    .withMessage('Bairro deve ser uma string')
+    .trim(),
 
   body('city')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Cidade contém caracteres inválidos.'),
+    .withMessage('Cidade deve ser uma string')
+    .trim(),
 
   body('state')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Estado contém caracteres inválidos.'),
+    .isLength({ min: 2, max: 2 })
+    .withMessage('Estado deve ter 2 caracteres')
+    .trim(),
 
   body('country')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('País contém caracteres inválidos.'),
+    .withMessage('País deve ser uma string')
+    .trim(),
 
   body('general_info')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Informações gerais contém caracteres inválidos.'),
+    .withMessage('Informações gerais deve ser uma string')
+    .trim(),
 
-  // Validação e sanitização de 'official_photos' - deve ser um array de URLs válidas
+  // Validação de fotos oficiais
   body('official_photos')
-  .optional()
-  .isArray()
-  .withMessage('Fotos oficiais deve ser um array.')
-  .custom((value) => {
-    if (Array.isArray(value)) {
-      value.forEach((url) => {
-        // Valida se cada item é uma URL válida
-        if (!/^https?:\/\/[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(\/[^\s]*)?$/.test(url)) {
-          throw new Error(`URL inválida encontrada em fotos oficiais: ${url}`);
+    .optional()
+    .isArray()
+    .withMessage('Fotos oficiais deve ser um array')
+    .custom((value) => {
+      if (Array.isArray(value)) {
+        for (const url of value) {
+          if (!/^https?:\/\/.+\..+/.test(url)) {
+            throw new Error('URL da foto oficial inválida');
+          }
         }
-      });
-    }
-    return value; // Retorna o valor após a validação
-  })
-  .withMessage('Fotos oficiais contém caracteres inválidos.'),
+      }
+      return true;
+    }),
 
-  // Validação e sanitização de 'rules' - deve ser uma string
+  // Validação de regras
   body('rules')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value)) // Chama a função de sanitização
-    .withMessage('Regras contém caracteres inválidos.'),
+    .withMessage('Regras deve ser uma string')
+    .trim(),
 
+  // Validação de avisos
   body('general_notice')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Avisos gerais contém caracteres inválidos.'),
+    .withMessage('Avisos gerais deve ser uma string')
+    .trim(),
 
   body('important_notice')
     .optional()
     .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Avisos importantes contém caracteres inválidos.'),
+    .withMessage('Avisos importantes deve ser uma string')
+    .trim(),
 
+  // Validação de campos booleanos
   body('hide_price')
     .optional()
     .isBoolean()
-    .withMessage('Valor de "hide_price" deve ser booleano.')
-    .toBoolean(),
+    .withMessage('Ocultar preço deve ser verdadeiro ou falso'),
 
+  // Validação de status e visibilidade
   body('status')
     .optional()
-    .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Status contém caracteres inválidos.'),
+    .isIn(['rascunho', 'publicado', 'cancelado', 'encerrado'])
+    .withMessage('Status inválido'),
 
   body('visibility')
     .optional()
-    .isString()
-    .trim()
-    .customSanitizer((value) => sanitizeText(value))
-    .withMessage('Visibilidade contém caracteres inválidos.'),
+    .isIn(['publico', 'privado'])
+    .withMessage('Visibilidade inválida'),
 
+  // Validação de patrocinadores
   body('sponsors')
     .optional()
     .isArray()
-    .withMessage('Os patrocinadores devem ser uma lista.')
+    .withMessage('Patrocinadores deve ser um array')
     .custom((value) => {
       if (Array.isArray(value)) {
-        value.forEach((sponsor) => {
-          // Verifica se cada patrocinador tem as propriedades esperadas
-          if (
-            !sponsor.title ||
-            !sponsor.link ||
-            !sponsor.image ||
-            typeof sponsor.title !== 'string' ||
-            typeof sponsor.link !== 'string' ||
-            typeof sponsor.image !== 'string'
-          ) {
-            throw new Error('Cada patrocinador deve ter título, link e imagem como strings.');
+        for (const sponsor of value) {
+          if (!sponsor.title || !sponsor.link || !sponsor.image) {
+            throw new Error('Patrocinador deve ter título, link e imagem');
           }
-
-          // Verifica se o link e a imagem são URLs válidas
-          if (!/^https?:\/\/[^\s]+$/.test(sponsor.link)) {
-            throw new Error(`O link do patrocinador "${sponsor.title}" é inválido.`);
+          if (!/^https?:\/\/.+\..+/.test(sponsor.link)) {
+            throw new Error('Link do patrocinador inválido');
           }
-
-          if (!/^https?:\/\/[^\s]+$/.test(sponsor.image)) {
-            throw new Error(`A URL da imagem do patrocinador "${sponsor.title}" é inválida.`);
+          if (!/^https?:\/\/.+\..+/.test(sponsor.image)) {
+            throw new Error('Imagem do patrocinador inválida');
           }
-        });
+        }
       }
-      return value;
-    })
-    .withMessage(
-      'Os patrocinadores devem ser uma lista de objetos com as propriedades "title", "link" e "image".'
-    )
-    .customSanitizer((value) =>
-      value.map((sponsor: any) => ({
-        title: sanitizeText(sponsor.title), // Sanitiza o título
-        link: sponsor.link, // Link não é modificado, apenas validado
-        image: sponsor.image, // Imagem não é modificada, apenas validada
-      }))
-    ),
+      return true;
+    }),
 
+  // Validação de anúncios e resultados
   body('ads')
-    .optional()
-    .isObject()
-    .withMessage('Os anúncios devem ser um objeto.')
-    .customSanitizer((value) =>
-      sanitizeHtml(JSON.stringify(value), {
-        allowedTags: [],
-        allowedAttributes: {},
-      })
-    ),
+  .optional()
+  .isArray()
+  .withMessage('Anúncios deve ser um array')
+  .custom((value) => {
+    if (Array.isArray(value)) {
+      for (const ad of value) {
+        if (!ad.title || !ad.link || !ad.image) {
+          throw new Error('Anúncio deve ter título, link e imagem');
+        }
+        if (!/^https?:\/\/.+\..+/.test(ad.link)) {
+          throw new Error('Link do anúncio inválido');
+        }
+        if (!/^https?:\/\/.+\..+/.test(ad.image)) {
+          throw new Error('Imagem do anúncio inválida');
+        }
+      }
+    }
+    return true;
+  }),
+
 
   body('results')
     .optional()
     .isObject()
-    .withMessage('Os resultados devem ser um objeto.')
-    .customSanitizer((value) =>
-      sanitizeHtml(JSON.stringify(value), {
-        allowedTags: [],
-        allowedAttributes: {},
-      })
-    ),
+    .withMessage('Resultados deve ser um objeto'),
 
-    body('variations')
-    .optional()
-    .isArray()
-    .withMessage('As variações devem ser uma lista.')
-    .customSanitizer((value) =>
-      value.map((variation: any) => ({
-        ...variation,
-        title: sanitizeText(variation.title), // Sanitiza o título
-        price: variation.price, // Mantém o preço inalterado
-        route_description: sanitizeText(variation.route_description), // Sanitiza a descrição da rota
-        official_photo: variation.official_photo, // Deixa a URL da foto inalterada
-      }))
-    ),
-  
+  // Validação de variações
+  body('variations')
+    .exists({ checkNull: true, checkFalsy: true })
+    .withMessage('Variações são obrigatórias')
+    .isArray({ min: 1 })
+    .withMessage('Deve haver pelo menos uma variação')
+    .custom((value) => {
+      if (Array.isArray(value)) {
+        for (const variation of value) {
+          if (!variation.title) {
+            throw new Error('Título da variação é obrigatório');
+          }
+          if (typeof variation.price !== 'number') {
+            throw new Error('Preço da variação deve ser um número');
+          }
+        }
+      }
+      return true;
+    }),
 
+  // Validação de tags
   body('tags')
     .optional()
     .isArray()
-    .withMessage('As tags devem ser uma lista de strings.')
-    .customSanitizer((value) => value.map((tag: string) => sanitizeText(tag))),
+    .withMessage('Tags deve ser um array'),
 
+  // Validação de capacidade
   body('maximum_capacity')
     .optional()
-    .isInt()
-    .withMessage('Capacidade máxima deve ser um número inteiro.')
-    .toInt(),
+    .isInt({ min: 1 })
+    .withMessage('Capacidade máxima deve ser um número inteiro positivo')
 ];
 
-// Validação e sanitização dos headers e cookies
-const validateAndSanitizeHeadersAndCookies = [
-  // Validação de cabeçalho (ex: token de autenticação)
-  header('authorization')
-    .optional()
-    .isString()
-    .withMessage('Token de autorização deve ser uma string.')
-    .trim() // Remove espaços extras
-    .customSanitizer((value) => sanitizeText(value)) // Aplica a sanitização
-    .withMessage('Token de autorização contém caracteres inválidos.'),
-
-  // Validação de cookies (ex: sessão do usuário)
-  cookie('session_id')
-    .optional()
-    .isString()
-    .withMessage('session_id deve ser uma string.')
-    .trim() // Remove espaços extras
-    .customSanitizer((value) => sanitizeText(value)) // Aplica a sanitização
-    .withMessage('session_id contém caracteres inválidos.'),
-];
-
-// Rota para criar um novo evento
 router.post(
   '/newevent',
   checkAuth,
   checkRole(['admin', 'events_owner']),
   validateAndSanitizeEventData,
-  validateAndSanitizeHeadersAndCookies,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const errors = validationResult(req);
-
-    // Verifica se há erros de validação
     if (!errors.isEmpty()) {
-      console.log('Erros de validação:', errors.array());
-      return next(
-        createError(400, {
-          message: 'Erro de validação',
-          errors: errors.array(),
-        })
-      );
+      const errorMessages = errors.array().map((error: any) => ({
+        field: error.param,
+        message: error.msg,
+      }));
+
+      const errorDetail = errorMessages.map((err) => `${err.message}`).join(', ');
+      return next(createError(400, {
+        message: `Erro de validação: ${errorDetail}`,
+        errors: errorMessages,
+      }));
     }
 
     const {
@@ -395,178 +314,127 @@ router.post(
       maximum_capacity,
     } = req.body;
 
-    // Verifica campos obrigatórios
-    if (
-      !title ||
-      !eventstart_datetime ||
-      !eventend_datetime ||
-      !variations ||
-      variations.length === 0
-    ) {
-      return next(
-        createError(
-          400,
-          'Preencha os campos obrigatórios: título, datas e ao menos uma variação do evento.'
-        )
-      );
-    }
-
     const userId = (req as any).user.id;
 
-    const eventQuery = `
-      INSERT INTO events (
-        title, description, highlight_image,
-        eventstart_datetime, eventend_datetime, 
-        opening_datetime, closing_datetime,
-        location_name,
-        address, address_number, address_neighborhood,
-        city, state, country,
-        organizer_name, organizer_site, organizer_phone,
-        general_info, official_photos, rules,
-        general_notice, important_notice,
-        hide_price, status, visibility,
-        sponsors, ads, results,
-        maximum_capacity,
-        owner_event, updated_by,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
-    `;
-
-    const eventValues = [
-      title,
-      description || '',
-      highlight_image || null,
-      eventstart_datetime,
-      eventend_datetime,
-      opening_datetime || null,
-      closing_datetime || null,
-      location_name || '',
-      address || '',
-      address_number || '',
-      address_neighborhood || '',
-      city || '',
-      state || '',
-      country || '',
-      organizer_name || '',
-      organizer_site || '',
-      organizer_phone || '',
-      general_info || '',
-      JSON.stringify(official_photos || []),
-      rules || '',
-      general_notice || '',
-      important_notice || '',
-      hide_price ? 1 : 0,
-      status || 'rascunho',
-      visibility || 'publico',
-      JSON.stringify(sponsors || {}),
-      JSON.stringify(ads || {}),
-      JSON.stringify(results || {}),
-      maximum_capacity || null,
-      userId,
-      userId,
-    ];
-
     try {
-      // Usando Promises no db.query
-      const eventResult = await db.promise().query(eventQuery, eventValues);
+      const eventQuery = `
+        INSERT INTO events (
+          title, description, highlight_image,
+          eventstart_datetime, eventend_datetime, 
+          opening_datetime, closing_datetime,
+          location_name,
+          address, address_number, address_neighborhood,
+          city, state, country,
+          organizer_name, organizer_site, organizer_phone,
+          general_info, official_photos, rules,
+          general_notice, important_notice,
+          hide_price, status, visibility,
+          sponsors, ads, results,
+          maximum_capacity,
+          owner_event, updated_by,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+      `;
 
-      // A resposta é um array, então acessamos o primeiro elemento e pegamos o `insertId`
-      const eventId = (eventResult[0] as any).insertId;
+      const eventValues = [
+        title,
+        description || null,
+        highlight_image || null,
+        eventstart_datetime,
+        eventend_datetime,
+        opening_datetime || null,
+        closing_datetime || null,
+        location_name || null,
+        address || null,
+        address_number || null,
+        address_neighborhood || null,
+        city || null,
+        state || null,
+        country || null,
+        organizer_name || null,
+        organizer_site || null,
+        organizer_phone || null,
+        general_info || null,
+        official_photos ? JSON.stringify(official_photos) : null,
+        rules || null,
+        general_notice || null,
+        important_notice || null,
+        hide_price ? 1 : 0,
+        status || 'rascunho',
+        visibility || 'publico',
+        sponsors ? JSON.stringify(sponsors) : null,
+        ads ? JSON.stringify(ads) : null,
+        results ? JSON.stringify(results) : null,
+        maximum_capacity || null,
+        userId,
+        userId,
+      ];
 
-      console.log('Evento inserido com ID:', eventId);
+      const [eventResult] = await db.promise().query(eventQuery, eventValues);
+      const eventId = (eventResult as any).insertId;
 
       // Inserção de variações
       if (variations.length > 0) {
-        const variationQueries = variations.map((variation: any) => {
+        for (const variation of variations) {
           const { title, price, route_description, official_photo, tickets_available, addons } = variation;
           
-          // Inserir variação
-          const modQuery = `
-            INSERT INTO variations (event_id, title, price, route_description, official_photo, tickets_available)
-            VALUES (?, ?, ?, ?, ?, ?)
-          `;
-          
-          const modValues = [
-            eventId,
-            title,
-            price,
-            route_description || '',
-            official_photo || '',
-            tickets_available || null,
-          ];
+          const [variationResult] = await db.promise().query(
+            `INSERT INTO variations (event_id, title, price, route_description, official_photo, tickets_available)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [eventId, title, price, route_description || null, official_photo || null, tickets_available || null]
+          );
 
-          return db.promise().query(modQuery, modValues).then(async (result: any) => {
-            const variationId = result[0].insertId;
+          const variationId = (variationResult as any).insertId;
 
-            // Inserção dos addons relacionados à variação
-            if (addons && addons.length > 0) {
-              const addonQueries = addons.map((addon: any) => {
-                const addonQuery = `
-                INSERT INTO addons (variation_id, name, price, quantity_available)
-                VALUES (?, ?, ?, ?)
-              `;
-              const addonValues = [
-                variationId,
-                addon.name,
-                addon.price,
-                addon.quantity_available || null
-              ];
-                return db.promise().query(addonQuery, addonValues);
-              });
-
-              await Promise.all(addonQueries);
+          // Inserção de addons
+          if (addons && addons.length > 0) {
+            for (const addon of addons) {
+              await db.promise().query(
+                `INSERT INTO addons (variation_id, name, price, quantity_available)
+                 VALUES (?, ?, ?, ?)`,
+                [variationId, addon.name, addon.price, addon.quantity_available || null]
+              );
             }
-          });
-        });
-
-        await Promise.all(variationQueries);
+          }
+        }
       }
 
       // Inserção de tags
       if (tags && tags.length > 0) {
-        const tagQueries = tags.map((tag: string) => {
-          return db
-            .promise()
-            .query('INSERT IGNORE INTO tags (name) VALUES (?)', [tag])
-            .then((tagResult: any) => {
-              const tagId = tagResult[0].insertId;
-              if (tagId) {
-                return db
-                  .promise()
-                  .query('INSERT INTO events_tags (event_id, tag_id) VALUES (?, ?)', [
-                    eventId,
-                    tagId,
-                  ]);
-              } else {
-                return db
-                  .promise()
-                  .query('SELECT id FROM tags WHERE name = ?', [tag])
-                  .then((rows: any[]) => {
-                    if (rows.length > 0) {
-                      const existingTagId = rows[0].id;
-                      return db
-                        .promise()
-                        .query('INSERT INTO events_tags (event_id, tag_id) VALUES (?, ?)', [
-                          eventId,
-                          existingTagId,
-                        ]);
-                    }
-                  });
-              }
-            });
-        });
+        for (const tag of tags) {
+          const [tagResult] = await db.promise().query(
+            'INSERT IGNORE INTO tags (name) VALUES (?)',
+            [tag]
+          );
 
-        await Promise.all(tagQueries);
+          let tagId;
+          if ((tagResult as any).insertId) {
+            tagId = (tagResult as any).insertId;
+          } else {
+            const [existingTag] = await db.promise().query(
+              'SELECT id FROM tags WHERE name = ?',
+              [tag]
+            );
+            tagId = (existingTag as any)[0].id;
+          }
+
+          await db.promise().query(
+            'INSERT INTO events_tags (event_id, tag_id) VALUES (?, ?)',
+            [eventId, tagId]
+          );
+        }
       }
 
-      res.status(201).json({ message: 'Evento cadastrado com sucesso', eventId, userId });
-    } catch (error: any) {
-      console.error('Erro inesperado:', error.message);
-      return next(createError(500, 'Erro inesperado ao cadastrar evento'));
+      res.status(201).json({ 
+        message: 'Evento cadastrado com sucesso', 
+        eventId, 
+        userId 
+      });
+    } catch (error) {
+      console.error('Erro interno ao criar evento:', error);
+      return next(createError(500, 'Erro interno ao criar evento'));
     }
   }
 );
 
-
-// Exporta o router para que possa ser importado em outros arquivos
 export default router;

@@ -52,6 +52,8 @@ import deleteNotesRoute from './deleteNotes';
 
 import teamsRoute from './teams';
 
+import uploadRoute from './upload';
+
 dotenv.config();
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'blackrun';
@@ -107,6 +109,8 @@ router.use('/', orderRoute);
 router.use('/', deleteNotesRoute);
 
 router.use('/', teamsRoute);
+
+router.use('/', uploadRoute);
 
 
 
