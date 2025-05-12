@@ -45,7 +45,7 @@ router.post(
 
       const file = req.file as UploadedFile;
       const relativePath = path.relative('uploads', file.path);
-      const fileUrl = `${process.env.BASE_URL || 'http://127.0.0.1:3000'}/api/uploads/${relativePath.replace(/\\/g, '/')}`;
+      const fileUrl = `${process.env.BASE_URL}/api/uploads/${relativePath.replace(/\\/g, '/')}`;
 
       // Obtém informações do usuário do middleware checkAuth
       const user = (req as any).user;
