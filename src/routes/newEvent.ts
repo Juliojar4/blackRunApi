@@ -201,9 +201,26 @@ const validateAndSanitizeEventData = [
 
   // Validação de anúncios e resultados
   body('ads')
-    .optional()
-    .isObject()
-    .withMessage('Anúncios deve ser um objeto'),
+  .optional()
+  .isArray()
+  .withMessage('Anúncios deve ser um array')
+  .custom((value) => {
+    if (Array.isArray(value)) {
+      for (const ad of value) {
+        if (!ad.title || !ad.link || !ad.image) {
+          throw new Error('Anúncio deve ter título, link e imagem');
+        }
+        if (!/^https?:\/\/.+\..+/.test(ad.link)) {
+          throw new Error('Link do anúncio inválido');
+        }
+        if (!/^https?:\/\/.+\..+/.test(ad.image)) {
+          throw new Error('Imagem do anúncio inválida');
+        }
+      }
+    }
+    return true;
+  }),
+
 
   body('results')
     .optional()

@@ -45,7 +45,7 @@ router.post(
 
       const file = req.file as UploadedFile;
       const relativePath = path.relative('uploads', file.path);
-      const fileUrl = `${process.env.BASE_URL || 'http://127.0.0.1:3000'}/uploads/${relativePath.replace(/\\/g, '/')}`;
+      const fileUrl = `${process.env.BASE_URL || 'http://127.0.0.1:3000'}/api/uploads/${relativePath.replace(/\\/g, '/')}`;
 
       // Obtém informações do usuário do middleware checkAuth
       const user = (req as any).user;
@@ -75,6 +75,39 @@ router.post(
   },
   uploadErrorHandler
 );
+
+
+// DELETE /api/upload
+router.delete('/upload', checkAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { filePath } = req.body;
+
+    if (!filePath) {
+      throw createError(400, 'Caminho do arquivo não fornecido');
+    }
+
+    const fullPath = path.join('uploads', filePath);
+
+    if (!fs.existsSync(fullPath)) {
+      throw createError(404, 'Arquivo não encontrado');
+    }
+
+    fs.unlink(fullPath, (err) => {
+      if (err) {
+        return next(createError(500, 'Erro ao deletar o arquivo'));
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Arquivo deletado com sucesso',
+      });
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+
 
 // Rota para servir arquivos (protegida opcionalmente)
 router.get('/uploads/:year/:month/:filename',
