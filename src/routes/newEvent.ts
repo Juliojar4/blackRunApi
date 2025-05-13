@@ -99,6 +99,12 @@ const validateAndSanitizeEventData = [
     .withMessage('Bairro deve ser uma string')
     .trim(),
 
+  body('postal_code')
+    .optional()
+    .isString()
+    .withMessage('Cidade deve ser uma string')
+    .trim(),  
+
   body('city')
     .optional()
     .isString()
@@ -292,6 +298,7 @@ router.post(
       address,
       address_number,
       address_neighborhood,
+      postal_code,
       city,
       state,
       country,
@@ -324,7 +331,7 @@ router.post(
           opening_datetime, closing_datetime,
           location_name,
           address, address_number, address_neighborhood,
-          city, state, country,
+          postal_code, city, state, country,
           organizer_name, organizer_site, organizer_phone,
           general_info, official_photos, rules,
           general_notice, important_notice,
@@ -333,7 +340,7 @@ router.post(
           maximum_capacity,
           owner_event, updated_by,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
       `;
 
       const eventValues = [
@@ -348,6 +355,7 @@ router.post(
         address || null,
         address_number || null,
         address_neighborhood || null,
+        postal_code || null,
         city || null,
         state || null,
         country || null,
