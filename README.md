@@ -126,27 +126,3 @@ location / {
         fastcgi_param PATH_INFO $fastcgi_script_name;
     }
 }
-
-# modelo de arquivo default.conf para hospedar na accuweb sem isso o f5 não funciona
-index  index.php index.html index.htm;
-
-error_page   500 502 503 504  /50x.html;
-location = /50x.html {
-    root   html;
-}
-
-location ~ ^/\.well-known { root /var/www/webroot/ROOT;  allow all;}
-location ~ /\.well-known { root /var/www/webroot;  allow all;}
-location ~ /\. { deny all; access_log off; log_not_found off; }
-
-location ~ \.php$ {
-    location ~ /\. { deny all; access_log off; log_not_found off; }
-    include /etc/nginx/fastcgi_params;
-    fastcgi_buffers 32 4k;
-    fastcgi_buffer_size 16k;
-    fastcgi_busy_buffers_size 32k;
-    fastcgi_pass unix:/var/run/php-fpm.socket;
-    fastcgi_param SCRIPT_FILENAME /var/www/webroot$fastcgi_script_name;
-    fastcgi_param PATH_INFO $fastcgi_script_name;
-    fastcgi_param DOCUMENT_ROOT /var/www/webroot;
-}
