@@ -1,5 +1,3 @@
---criar eventos
-
 CREATE DATABASE IF NOT EXISTS blackrun CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE blackrun;
 
@@ -244,8 +242,7 @@ CREATE TABLE carts (
 );
 
 
-  stock_reverted BOOLEAN DEFAULT FALSE,
-  reservation_expiry DATETIME,
+
 
 
 CREATE TABLE teams (
@@ -261,3 +258,6 @@ CREATE TABLE teams (
   FOREIGN KEY (owner_id) REFERENCES users(id)
 );
 
+
+  stock_reverted BOOLEAN DEFAULT FALSE,
+  reservation_expiry DATETIME,

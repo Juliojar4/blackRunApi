@@ -23,8 +23,6 @@ import eventsTagsRoute from './eventsTags';
 import deleteEventRoute from './deleteEvent';
 import searchRoute from './search';
 import eventsRoute from './events';
-import eventsfutureRoute from './eventsFuture';
-import eventspastRoute from './eventsPast';
 import eventRoute from './event';
 import contactRoute from './contact';
 import addeventresultRoute from './addEventResult';
@@ -81,8 +79,7 @@ router.use('/', eventsTagsRoute);
 router.use('/', deleteEventRoute);
 router.use('/', searchRoute);
 router.use('/', eventsRoute);
-router.use('/', eventsfutureRoute);
-router.use('/', eventspastRoute);
+
 router.use('/', eventRoute);
 router.use('/', contactRoute);
 router.use('/', addeventresultRoute);
