@@ -1,4 +1,9 @@
 --criar eventos
+
+CREATE DATABASE IF NOT EXISTS blackrun CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE blackrun;
+
+
 CREATE TABLE events (
     id INT AUTO_INCREMENT PRIMARY KEY,
 
@@ -25,6 +30,7 @@ CREATE TABLE events (
     address VARCHAR(255) NULL,
     address_number VARCHAR(50) NULL,
     address_neighborhood VARCHAR(255) NULL,
+    postal_code VARCHAR(20),
     city VARCHAR(100) NULL,
     state VARCHAR(100) NULL,
     country VARCHAR(100) NULL,
