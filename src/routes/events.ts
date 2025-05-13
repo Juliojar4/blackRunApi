@@ -1,37 +1,51 @@
-import express, { Request, Response, NextFunction } from 'express';
+import express, { Request, Response } from 'express';
 import db from '../database/db';
 import { QueryError } from 'mysql2';
 import dotenv from 'dotenv';
 
-//helpers
+// helpers
 import { formatDate } from '../helpers/dateUtils';
 
 dotenv.config();
 const router = express.Router();
 
-//api de todos os eventos so retorna essencial
+// API para buscar eventos com filtro de tipo
 router.get('/events', (req: Request, res: Response) => {
-  // Query otimizada, selecionando apenas os campos necessários, incluindo os campos datetime
-  const query = `
-        SELECT 
-            id, 
-            title, 
-            highlight_image, 
-            eventstart_datetime, 
-            eventend_datetime, 
-            opening_datetime, 
-            closing_datetime, 
-            location_name, 
-            address, 
-            address_number, 
-            address_neighborhood, 
-            city, 
-            state, 
-            country
-        FROM events
-        WHERE status = 'publicado' AND visibility = 'publico'
-    `;
+  const { type } = req.query;
 
+  // Query base
+  let query = `
+    SELECT 
+        id, 
+        title, 
+        highlight_image, 
+        eventstart_datetime, 
+        eventend_datetime, 
+        opening_datetime, 
+        closing_datetime, 
+        location_name, 
+        address, 
+        address_number, 
+        address_neighborhood,
+        postal_code,  
+        city, 
+        state, 
+        country
+    FROM events
+    WHERE status = 'publicado' AND visibility = 'publico'
+  `;
+
+  // Se o parâmetro 'type' for 'future', filtra apenas eventos futuros
+  if (type === 'future') {
+    query += ` AND eventstart_datetime >= NOW()`;
+  }
+
+  // Se o parâmetro 'type' for 'past', filtra apenas eventos passados
+  if (type === 'past') {
+    query += ` AND eventend_datetime < NOW()`;
+  }
+
+  // Executando a query no banco de dados
   db.query(query, (err: QueryError | null, rows: any[]) => {
     if (err) return res.status(500).json({ error: 'Erro ao buscar eventos' });
 
@@ -54,6 +68,7 @@ router.get('/events', (req: Request, res: Response) => {
           street: event.address,
           number: event.address_number,
           neighborhood: event.address_neighborhood,
+          postal_code: event.postal_code,
           city: event.city,
           state: event.state,
           country: event.country,
@@ -61,8 +76,8 @@ router.get('/events', (req: Request, res: Response) => {
       },
     }));
 
-    const total = formattedEvents.length;
-    res.json({ events: formattedEvents, total });
+    // Retornando os eventos formatados e o total de eventos
+    res.json({ events: formattedEvents, total: formattedEvents.length });
   });
 });
 
