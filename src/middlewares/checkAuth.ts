@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import createError from 'http-errors';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'blackrun_jwt_super_seguro';
+const JWT_SECRET = process.env.JWT_SECRET || 'blackrunteste';
 
 export async function checkAuth(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers['authorization'];
@@ -10,7 +10,7 @@ export async function checkAuth(req: Request, res: Response, next: NextFunction)
 
   let token: string | undefined;
 
-  // Obtém o token do cabeçalho ou do cookie
+  // Prioriza token do cabeçalho Authorization
   if (authHeader?.startsWith('Bearer ')) {
     token = authHeader.split(' ')[1];
   } else if (cookieToken) {
@@ -18,22 +18,50 @@ export async function checkAuth(req: Request, res: Response, next: NextFunction)
   }
 
   if (!token) {
-    return next(createError(401, 'Usuário não logado'));
+    return next(createError(401, 'Usuário não autenticado'));
   }
 
   try {
-    // Decodifica o token para verificar o conteúdo
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = jwt.verify(token, JWT_SECRET) as {
+      id: string;
+      name: string;
+      role: string;
+      type: string;
+      iat: number;
+      exp: number;
+    };
 
-    // Verifica se o tipo de token é válido (web_login ou mobile_login)
-    if (decoded.type !== 'web_login' && decoded.type !== 'mobile_login') {
+    if (!['web_login', 'mobile_login'].includes(decoded.type)) {
       return next(createError(403, 'Tipo de token inválido'));
     }
 
-    // Passa as informações decodificadas para o request
-    (req as any).user = decoded;
-    next();
+    // Injeta o usuário no request
+    req.user = {
+      id: decoded.id,
+      name: decoded.name,
+      role: decoded.role,
+      type: decoded.type,
+    };
+
+    return next();
   } catch (err) {
-    return next(createError(403, 'Sessão expirada ou token inválido'));
+    if (err instanceof jwt.TokenExpiredError) {
+      return next(createError(401, 'Sessão expirada'));
+    }
+    return next(createError(403, 'Token inválido'));
+  }
+}
+
+// Extensão da interface Request para incluir `user`
+declare global {
+  namespace Express {
+    interface Request {
+      user?: {
+        id: string;
+        name: string;
+        role: string;
+        type: string;
+      };
+    }
   }
 }

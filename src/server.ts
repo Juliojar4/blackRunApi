@@ -40,8 +40,9 @@ server.listen(3000, () => {
   console.log('Servidor rodando em http://127.0.0.1:3000');
 });
 
-setInterval(() => {
-  const memoryUsage = process.memoryUsage();
-  const ramMB = (memoryUsage.rss / 1024 / 1024).toFixed(2);
-  console.log(`[USO DE RAM]: ${ramMB} MB`);
-}, 10000);
+//codico de exibir a ram que api consome
+// setInterval(() => {
+//   const memoryUsage = process.memoryUsage();
+//   const ramMB = (memoryUsage.rss / 1024 / 1024).toFixed(2);
+//   console.log(`[USO DE RAM]: ${ramMB} MB`);
+// }, 10000);
