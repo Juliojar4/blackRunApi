@@ -1,1 +1,5 @@
+# Ignorar pasta de uploads
+uploads/
+
+# Ignorar arquivo de variáveis de ambiente
 .env
