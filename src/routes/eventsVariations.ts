@@ -4,7 +4,6 @@ import db from '../database/db';
 import dotenv from 'dotenv';
 
 import { body, header, cookie, validationResult } from 'express-validator';
-import sanitizeHtml from 'sanitize-html';
 
 //middlewares
 import { checkAuth } from '../middlewares/checkAuth';

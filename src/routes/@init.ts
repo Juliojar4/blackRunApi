@@ -16,7 +16,7 @@ import deleteContactRoute from './deleteContact';
 import myContactsRoute from './myContacts';
 
 import neweventRoute from './newEvent';
-import eventseditRoute from './eventsEdit';
+import editEventRoute from './editEvent';
 import eventsvariationsRoute from './eventsVariations';
 import eventsAddonsRoute from './eventsAddons';
 import eventsTagsRoute from './eventsTags';
@@ -71,7 +71,7 @@ router.use('/', deleteContactRoute);
 router.use('/', myContactsRoute);
 
 router.use('/', neweventRoute);
-router.use('/', eventseditRoute);
+router.use('/', editEventRoute);
 router.use('/', eventsvariationsRoute);
 router.use('/', eventsAddonsRoute);
 
