@@ -115,7 +115,7 @@ body('closing_datetime').optional().isISO8601().withMessage('Data de fechamento 
   body('variations').optional().isArray().withMessage('Variações devem ser uma lista'),
 ];
 
-// PUT: Atualizar evento
+// PUT: Atualizar evento com verificações de permissão
 router.put(
   '/editevent/:id',
   checkAuth,
@@ -134,7 +134,7 @@ router.put(
       }));
     }
 
-    const { id } = req.params;
+    const { id: eventId } = req.params;
     const requester = (req as any).user;
     const requesterId = requester.id;
     const requesterRole = requester.role;
@@ -143,18 +143,24 @@ router.put(
       return next(createError(403, 'Você não tem permissão para editar eventos.'));
     }
 
+    // Iniciar transação
+    const connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+
     try {
       // Verificar existência e permissão no evento
-      const [eventRows]: any = await db.promise().query(
+      const [eventRows]: any = await connection.query(
         'SELECT owner_event FROM events WHERE id = ?',
-        [id]
+        [eventId]
       );
 
       if (eventRows.length === 0) {
+        await connection.rollback();
         return next(createError(404, 'Evento não encontrado.'));
       }
 
       if (requesterRole === 'events_owner' && eventRows[0].owner_event !== requesterId) {
+        await connection.rollback();
         return next(createError(403, 'Você só pode editar seus próprios eventos.'));
       }
 
@@ -168,28 +174,41 @@ router.put(
           jsonFields.includes(field) ? JSON.stringify(req.body[field]) : req.body[field]
         );
 
-        await db.promise().query(
+        await connection.query(
           `UPDATE events SET ${updates}, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?`,
-          [...values, requesterId, id]
+          [...values, requesterId, eventId]
         );
       }
 
       // === VARIATIONS & ADDONS ===
       if (Array.isArray(req.body.variations)) {
         // Buscar variações atuais e seus IDs
-        const [currentVars]: any = await db.promise().query(
+        const [currentVars]: any = await connection.query(
           'SELECT id FROM variations WHERE event_id = ?',
-          [id]
+          [eventId]
         );
         const currentVarIds = currentVars.map((v: any) => v.id);
 
         const sentVarIds = req.body.variations.filter((v: any) => v.id).map((v: any) => v.id);
         const varsToDelete = currentVarIds.filter((varId: number) => !sentVarIds.includes(varId));
 
+        // Verificar se todas as variações enviadas pertencem ao evento
+        if (sentVarIds.length > 0) {
+          const [validVars]: any = await connection.query(
+            'SELECT id FROM variations WHERE id IN (?) AND event_id = ?',
+            [sentVarIds, eventId]
+          );
+          
+          if (validVars.length !== sentVarIds.length) {
+            await connection.rollback();
+            return next(createError(403, 'Uma ou mais variações não pertencem a este evento.'));
+          }
+        }
+
         // Deletar variações removidas e seus addons
         if (varsToDelete.length > 0) {
-          await db.promise().query('DELETE FROM addons WHERE variation_id IN (?)', [varsToDelete]);
-          await db.promise().query('DELETE FROM variations WHERE id IN (?)', [varsToDelete]);
+          await connection.query('DELETE FROM addons WHERE variation_id IN (?)', [varsToDelete]);
+          await connection.query('DELETE FROM variations WHERE id IN (?)', [varsToDelete]);
         }
 
         for (const variation of req.body.variations) {
@@ -198,53 +217,70 @@ router.put(
           if (vId) {
             // Validar permissão do dono para editar variação
             if (requesterRole === 'events_owner') {
-              const [check]: any = await db.promise().query('SELECT event_id FROM variations WHERE id = ?', [vId]);
-              if (!check.length || check[0].event_id !== parseInt(id)) {
+              const [check]: any = await connection.query(
+                'SELECT event_id FROM variations WHERE id = ?', 
+                [vId]
+              );
+              if (!check.length || check[0].event_id !== parseInt(eventId)) {
+                await connection.rollback();
                 return next(createError(403, 'Variação não pertence ao seu evento.'));
               }
             }
 
-            await db.promise().query(
+            await connection.query(
               `UPDATE variations SET title = ?, price = ?, route_description = ?, tickets_available = ?, official_photo = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
               [variation.title, variation.price, variation.route_description, variation.tickets_available, variation.official_photo, requesterId, vId]
             );
           } else {
             // Inserir nova variação
-            const [result]: any = await db.promise().query(
+            const [result]: any = await connection.query(
               `INSERT INTO variations (event_id, title, price, route_description, tickets_available, official_photo, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-              [id, variation.title, variation.price, variation.route_description, variation.tickets_available, variation.official_photo, requesterId]
+              [eventId, variation.title, variation.price, variation.route_description, variation.tickets_available, variation.official_photo, requesterId]
             );
             vId = result.insertId;
           }
 
           // === Addons ===
-          // Buscar addons atuais para essa variação
-          const [currentAddons]: any = await db.promise().query(
-            'SELECT id FROM addons WHERE variation_id = ?',
-            [vId]
-          );
-          const currentAddonIds = currentAddons.map((a: any) => a.id);
-
-          // Addons enviados
-          const sentAddonIds = Array.isArray(variation.addons) ? variation.addons.filter((a: any) => a.id).map((a: any) => a.id) : [];
-          const addonsToDelete = currentAddonIds.filter((aid: number) => !sentAddonIds.includes(aid));
-
-          // Deletar addons removidos
-          if (addonsToDelete.length > 0) {
-            await db.promise().query('DELETE FROM addons WHERE id IN (?)', [addonsToDelete]);
-          }
-
           if (Array.isArray(variation.addons)) {
+            // Buscar addons atuais para essa variação
+            const [currentAddons]: any = await connection.query(
+              'SELECT id FROM addons WHERE variation_id = ?',
+              [vId]
+            );
+            const currentAddonIds = currentAddons.map((a: any) => a.id);
+
+            // Addons enviados
+            const sentAddonIds = variation.addons.filter((a: any) => a.id).map((a: any) => a.id);
+            const addonsToDelete = currentAddonIds.filter((aid: number) => !sentAddonIds.includes(aid));
+
+            // Verificar se todos os addons enviados pertencem à variação
+            if (sentAddonIds.length > 0) {
+              const [validAddons]: any = await connection.query(
+                'SELECT id FROM addons WHERE id IN (?) AND variation_id = ?',
+                [sentAddonIds, vId]
+              );
+              
+              if (validAddons.length !== sentAddonIds.length) {
+                await connection.rollback();
+                return next(createError(403, 'Um ou mais addons não pertencem a esta variação.'));
+              }
+            }
+
+            // Deletar addons removidos
+            if (addonsToDelete.length > 0) {
+              await connection.query('DELETE FROM addons WHERE id IN (?)', [addonsToDelete]);
+            }
+
             for (const addon of variation.addons) {
               if (addon.id) {
                 // Atualizar addon existente
-                await db.promise().query(
+                await connection.query(
                   `UPDATE addons SET name = ?, price = ?, quantity_available = ? WHERE id = ? AND variation_id = ?`,
                   [addon.name, addon.price, addon.quantity_available, addon.id, vId]
                 );
               } else {
                 // Inserir novo addon
-                await db.promise().query(
+                await connection.query(
                   `INSERT INTO addons (variation_id, name, price, quantity_available) VALUES (?, ?, ?, ?)`,
                   [vId, addon.name, addon.price, addon.quantity_available]
                 );
@@ -254,154 +290,146 @@ router.put(
         }
       } else {
         // Se não enviou variations, apagar tudo
-        await db.promise().query(
+        await connection.query(
           'DELETE a FROM addons a JOIN variations v ON a.variation_id = v.id WHERE v.event_id = ?',
-          [id]
+          [eventId]
         );
-        await db.promise().query('DELETE FROM variations WHERE event_id = ?', [id]);
+        await connection.query('DELETE FROM variations WHERE event_id = ?', [eventId]);
       }
 
       // === TAGS ===
-// === TAGS ===
-if (Array.isArray(req.body.tags)) {
-  // Buscar tags atuais do evento
-  const [currentTags]: any = await db.promise().query(
-    'SELECT tag_id FROM events_tags WHERE event_id = ?',
-    [id]
-  );
-  const currentTagIds = currentTags.map((tag: any) => tag.tag_id);
-  console.log(`Tags atuais do evento ${id}: ${currentTagIds}`);
-
-  // IDs das tags enviadas (se fornecidas com id)
-  const sentTagIds = req.body.tags
-    .filter((tag: any) => typeof tag === 'object' && tag.id && Number.isInteger(tag.id))
-    .map((tag: any) => tag.id);
-  console.log(`IDs de tags enviadas: ${sentTagIds}`);
-
-  // Tags a remover (presentes no banco, mas não enviadas)
-  const tagsToDelete = currentTagIds.filter((tagId: number) => !sentTagIds.includes(tagId));
-  if (tagsToDelete.length > 0) {
-    const [deleteResult]: any = await db.promise().query(
-      'DELETE FROM events_tags WHERE event_id = ? AND tag_id IN (?)',
-      [id, tagsToDelete]
-    );
-    console.log(`Tags removidas do evento ${id}: ${deleteResult.affectedRows}`);
-  }
-
-  // Processar cada tag enviada
-  for (const tag of req.body.tags) {
-    if (typeof tag !== 'object' || (!tag.id && !tag.name)) {
-      console.log(`Tag inválida, pulando: ${JSON.stringify(tag)}`);
-      continue;
-    }
-
-    let tagId: number;
-
-    if (tag.id) {
-      // Tag enviada com id (ex.: {id: 1, name: "ok aventurateste"})
-      tagId = tag.id;
-      // Validar se a tag existe
-      const [existingTag]: any = await db.promise().query(
-        'SELECT id, name FROM tags WHERE id = ?',
-        [tagId]
-      );
-      if (!existingTag.length) {
-        console.log(`Tag ID ${tagId} não encontrada, pulando.`);
-        continue;
-      }
-
-      // Se forneceu um novo nome, atualizar a tag
-      if (tag.name && tag.name.trim() && tag.name.trim() !== existingTag[0].name) {
-        const newName = tag.name.trim();
-        // Verificar se o novo nome já existe
-        const [nameCheck]: any = await db.promise().query(
-          'SELECT id FROM tags WHERE name = ? AND id != ?',
-          [newName, tagId]
+      if (Array.isArray(req.body.tags)) {
+        // Buscar tags atuais do evento
+        const [currentTags]: any = await connection.query(
+          'SELECT tag_id FROM events_tags WHERE event_id = ?',
+          [eventId]
         );
-        if (nameCheck.length) {
-          console.log(`Nome de tag "${newName}" já existe (ID: ${nameCheck[0].id}), pulando atualização.`);
-          continue; // Evitar duplicatas
+        const currentTagIds = currentTags.map((tag: any) => tag.tag_id);
+
+        // IDs das tags enviadas (se fornecidas com id)
+        const sentTagIds = req.body.tags
+          .filter((tag: any) => typeof tag === 'object' && tag.id && Number.isInteger(tag.id))
+          .map((tag: any) => tag.id);
+
+        // Verificar se todas as tags enviadas pertencem ao evento
+        if (sentTagIds.length > 0) {
+          const [validTags]: any = await connection.query(
+            'SELECT tag_id FROM events_tags WHERE tag_id IN (?) AND event_id = ?',
+            [sentTagIds, eventId]
+          );
+          
+          if (validTags.length !== sentTagIds.length) {
+            await connection.rollback();
+            return next(createError(403, 'Uma ou mais tags não pertencem a este evento.'));
+          }
         }
 
-        await db.promise().query(
-          'UPDATE tags SET name = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-          [newName, requesterId, tagId]
+        // Tags a remover (presentes no banco, mas não enviadas)
+        const tagsToDelete = currentTagIds.filter((tagId: number) => !sentTagIds.includes(tagId));
+        if (tagsToDelete.length > 0) {
+          await connection.query(
+            'DELETE FROM events_tags WHERE event_id = ? AND tag_id IN (?)',
+            [eventId, tagsToDelete]
+          );
+        }
+
+        // Processar cada tag enviada
+        for (const tag of req.body.tags) {
+          if (typeof tag !== 'object' || (!tag.id && !tag.name)) {
+            continue;
+          }
+
+          let tagId: number;
+
+          if (tag.id) {
+            // Tag enviada com id
+            tagId = tag.id;
+            
+            // Verificar se a tag pertence ao evento
+            const [tagCheck]: any = await connection.query(
+              'SELECT 1 FROM events_tags WHERE event_id = ? AND tag_id = ?',
+              [eventId, tagId]
+            );
+            
+            if (!tagCheck.length) {
+              await connection.rollback();
+              return next(createError(403, `A tag ${tagId} não pertence a este evento.`));
+            }
+
+            // Se forneceu um novo nome, atualizar a tag
+            if (tag.name && tag.name.trim()) {
+              const newName = tag.name.trim();
+              // Verificar se o novo nome já existe
+              const [nameCheck]: any = await connection.query(
+                'SELECT id FROM tags WHERE name = ? AND id != ?',
+                [newName, tagId]
+              );
+              if (nameCheck.length) {
+                continue; // Evitar duplicatas
+              }
+
+              await connection.query(
+                'UPDATE tags SET name = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                [newName, requesterId, tagId]
+              );
+            }
+          } else if (tag.name) {
+            // Tag enviada com name
+            const tagName = tag.name.trim();
+            if (!tagName) continue;
+
+            // Buscar tag existente pelo nome
+            const [tagRow]: any = await connection.query(
+              'SELECT id FROM tags WHERE name = ?',
+              [tagName]
+            );
+
+            if (tagRow.length) {
+              // Tag existe, usar o ID existente
+              tagId = tagRow[0].id;
+            } else {
+              // Criar nova tag
+              const [newTag]: any = await connection.query(
+                'INSERT INTO tags (name, updated_by) VALUES (?, ?)',
+                [tagName, requesterId]
+              );
+              tagId = newTag.insertId;
+            }
+
+            // Adicionar relação na tabela events_tags, se não existir
+            const [existingRelation]: any = await connection.query(
+              'SELECT tag_id FROM events_tags WHERE event_id = ? AND tag_id = ?',
+              [eventId, tagId]
+            );
+
+            if (!existingRelation.length) {
+              await connection.query(
+                'INSERT INTO events_tags (event_id, tag_id) VALUES (?, ?)',
+                [eventId, tagId]
+              );
+            }
+          }
+        }
+      } else if (req.body.tags?.length === 0) {
+        // Array vazio: remover todas as associações
+        await connection.query(
+          'DELETE FROM events_tags WHERE event_id = ?',
+          [eventId]
         );
-        console.log(`Tag ID ${tagId} atualizada para nome: ${newName}`);
       }
 
-      // Adicionar relação na tabela events_tags, se não existir
-      const [existingRelation]: any = await db.promise().query(
-        'SELECT tag_id FROM events_tags WHERE event_id = ? AND tag_id = ?',
-        [id, tagId]
-      );
-
-      if (!existingRelation.length) {
-        await db.promise().query(
-          'INSERT INTO events_tags (event_id, tag_id) VALUES (?, ?)',
-          [id, tagId]
-        );
-        console.log(`Tag ${tagId} associada ao evento ${id}`);
-      }
-    } else if (tag.name) {
-      // Tag enviada com name (ex.: {name: "ok aventurateste"})
-      const tagName = tag.name.trim();
-      if (!tagName) {
-        console.log(`Nome da tag vazio, pulando.`);
-        continue;
-      }
-
-      // Buscar tag existente pelo nome
-      const [tagRow]: any = await db.promise().query(
-        'SELECT id FROM tags WHERE name = ?',
-        [tagName]
-      );
-
-      if (tagRow.length) {
-        // Tag existe, usar o ID existente
-        tagId = tagRow[0].id;
-      } else {
-        // Criar nova tag
-        const [newTag]: any = await db.promise().query(
-          'INSERT INTO tags (name, updated_by) VALUES (?, ?)',
-          [tagName, requesterId]
-        );
-        tagId = newTag.insertId;
-        console.log(`Nova tag criada: ${tagName}, ID: ${tagId}`);
-      }
-
-      // Adicionar relação na tabela events_tags, se não existir
-      const [existingRelation]: any = await db.promise().query(
-        'SELECT tag_id FROM events_tags WHERE event_id = ? AND tag_id = ?',
-        [id, tagId]
-      );
-
-      if (!existingRelation.length) {
-        await db.promise().query(
-          'INSERT INTO events_tags (event_id, tag_id) VALUES (?, ?)',
-          [id, tagId]
-        );
-        console.log(`Tag ${tagId} associada ao evento ${id}`);
-      }
-    }
-  }
-} else if (req.body.tags?.length === 0) {
-  // Array vazio: remover todas as associações
-  const [deleteResult]: any = await db.promise().query(
-    'DELETE FROM events_tags WHERE event_id = ?',
-    [id]
-  );
-  console.log(`Todas as tags removidas do evento ${id}: ${deleteResult.affectedRows}`);
-}
-
+      // Commit da transação se tudo ocorrer bem
+      await connection.commit();
       res.status(200).json({ message: 'Evento atualizado com sucesso!' });
     } catch (err) {
+      // Rollback em caso de erro
+      await connection.rollback();
       console.error(err);
       next(createError(500, 'Erro ao atualizar evento.'));
+    } finally {
+      connection.release();
     }
   }
 );
-
-
 
 export default router;
