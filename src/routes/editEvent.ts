@@ -262,54 +262,137 @@ router.put(
       }
 
       // === TAGS ===
-      if (Array.isArray(req.body.tags)) {
-        // Tags enviadas podem ser objetos {id, name} ou só string name
-        const [existing]: any = await db.promise().query(
-          'SELECT tag_id FROM events_tags WHERE event_id = ?',
-          [id]
-        );
-        const existingTagIds = existing.map((tag: any) => tag.tag_id);
-        const newTagIds: number[] = [];
+// === TAGS ===
+if (Array.isArray(req.body.tags)) {
+  // Buscar tags atuais do evento
+  const [currentTags]: any = await db.promise().query(
+    'SELECT tag_id FROM events_tags WHERE event_id = ?',
+    [id]
+  );
+  const currentTagIds = currentTags.map((tag: any) => tag.tag_id);
+  console.log(`Tags atuais do evento ${id}: ${currentTagIds}`);
 
-        for (const tag of req.body.tags) {
-          let tagId: number;
+  // IDs das tags enviadas (se fornecidas com id)
+  const sentTagIds = req.body.tags
+    .filter((tag: any) => typeof tag === 'object' && tag.id && Number.isInteger(tag.id))
+    .map((tag: any) => tag.id);
+  console.log(`IDs de tags enviadas: ${sentTagIds}`);
 
-          if (typeof tag === 'object' && tag.id) {
-            tagId = tag.id;
-          } else if (typeof tag === 'number' || /^\d+$/.test(tag)) {
-            tagId = parseInt(tag as string);
-          } else {
-            // tag é string - tentar buscar ou criar
-            const [tagRow]: any = await db.promise().query('SELECT id FROM tags WHERE name = ?', [tag]);
-            if (!tagRow.length) {
-              const [newTag]: any = await db.promise().query(
-                'INSERT INTO tags (name, updated_by) VALUES (?, ?)', [tag, requesterId]
-              );
-              tagId = newTag.insertId;
-            } else {
-              tagId = tagRow[0].id;
-            }
-          }
+  // Tags a remover (presentes no banco, mas não enviadas)
+  const tagsToDelete = currentTagIds.filter((tagId: number) => !sentTagIds.includes(tagId));
+  if (tagsToDelete.length > 0) {
+    const [deleteResult]: any = await db.promise().query(
+      'DELETE FROM events_tags WHERE event_id = ? AND tag_id IN (?)',
+      [id, tagsToDelete]
+    );
+    console.log(`Tags removidas do evento ${id}: ${deleteResult.affectedRows}`);
+  }
 
-          newTagIds.push(tagId);
+  // Processar cada tag enviada
+  for (const tag of req.body.tags) {
+    if (typeof tag !== 'object' || (!tag.id && !tag.name)) {
+      console.log(`Tag inválida, pulando: ${JSON.stringify(tag)}`);
+      continue;
+    }
 
-          if (!existingTagIds.includes(tagId)) {
-            await db.promise().query('INSERT INTO events_tags (event_id, tag_id) VALUES (?, ?)', [id, tagId]);
-          }
-        }
+    let tagId: number;
 
-        // Remover tags que não foram enviadas
-        const tagsToRemove = existingTagIds.filter((tid: number) => !newTagIds.includes(tid));
-        if (tagsToRemove.length > 0) {
-          await db.promise().query(
-            'DELETE FROM events_tags WHERE event_id = ? AND tag_id IN (?)',
-            [id, tagsToRemove]
-          );
-        }
-      } else if (req.body.tags?.length === 0) {
-        // Se enviou array vazio, remover todas tags
-        await db.promise().query('DELETE FROM events_tags WHERE event_id = ?', [id]);
+    if (tag.id) {
+      // Tag enviada com id (ex.: {id: 1, name: "ok aventurateste"})
+      tagId = tag.id;
+      // Validar se a tag existe
+      const [existingTag]: any = await db.promise().query(
+        'SELECT id, name FROM tags WHERE id = ?',
+        [tagId]
+      );
+      if (!existingTag.length) {
+        console.log(`Tag ID ${tagId} não encontrada, pulando.`);
+        continue;
       }
+
+      // Se forneceu um novo nome, atualizar a tag
+      if (tag.name && tag.name.trim() && tag.name.trim() !== existingTag[0].name) {
+        const newName = tag.name.trim();
+        // Verificar se o novo nome já existe
+        const [nameCheck]: any = await db.promise().query(
+          'SELECT id FROM tags WHERE name = ? AND id != ?',
+          [newName, tagId]
+        );
+        if (nameCheck.length) {
+          console.log(`Nome de tag "${newName}" já existe (ID: ${nameCheck[0].id}), pulando atualização.`);
+          continue; // Evitar duplicatas
+        }
+
+        await db.promise().query(
+          'UPDATE tags SET name = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+          [newName, requesterId, tagId]
+        );
+        console.log(`Tag ID ${tagId} atualizada para nome: ${newName}`);
+      }
+
+      // Adicionar relação na tabela events_tags, se não existir
+      const [existingRelation]: any = await db.promise().query(
+        'SELECT tag_id FROM events_tags WHERE event_id = ? AND tag_id = ?',
+        [id, tagId]
+      );
+
+      if (!existingRelation.length) {
+        await db.promise().query(
+          'INSERT INTO events_tags (event_id, tag_id) VALUES (?, ?)',
+          [id, tagId]
+        );
+        console.log(`Tag ${tagId} associada ao evento ${id}`);
+      }
+    } else if (tag.name) {
+      // Tag enviada com name (ex.: {name: "ok aventurateste"})
+      const tagName = tag.name.trim();
+      if (!tagName) {
+        console.log(`Nome da tag vazio, pulando.`);
+        continue;
+      }
+
+      // Buscar tag existente pelo nome
+      const [tagRow]: any = await db.promise().query(
+        'SELECT id FROM tags WHERE name = ?',
+        [tagName]
+      );
+
+      if (tagRow.length) {
+        // Tag existe, usar o ID existente
+        tagId = tagRow[0].id;
+      } else {
+        // Criar nova tag
+        const [newTag]: any = await db.promise().query(
+          'INSERT INTO tags (name, updated_by) VALUES (?, ?)',
+          [tagName, requesterId]
+        );
+        tagId = newTag.insertId;
+        console.log(`Nova tag criada: ${tagName}, ID: ${tagId}`);
+      }
+
+      // Adicionar relação na tabela events_tags, se não existir
+      const [existingRelation]: any = await db.promise().query(
+        'SELECT tag_id FROM events_tags WHERE event_id = ? AND tag_id = ?',
+        [id, tagId]
+      );
+
+      if (!existingRelation.length) {
+        await db.promise().query(
+          'INSERT INTO events_tags (event_id, tag_id) VALUES (?, ?)',
+          [id, tagId]
+        );
+        console.log(`Tag ${tagId} associada ao evento ${id}`);
+      }
+    }
+  }
+} else if (req.body.tags?.length === 0) {
+  // Array vazio: remover todas as associações
+  const [deleteResult]: any = await db.promise().query(
+    'DELETE FROM events_tags WHERE event_id = ?',
+    [id]
+  );
+  console.log(`Todas as tags removidas do evento ${id}: ${deleteResult.affectedRows}`);
+}
 
       res.status(200).json({ message: 'Evento atualizado com sucesso!' });
     } catch (err) {
