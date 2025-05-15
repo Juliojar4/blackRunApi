@@ -57,28 +57,53 @@ const validateAndSanitizeEventData = [
     .isURL()
     .withMessage('URL da imagem de destaque inválida'),
 
-  // Validação das datas
-  body('eventstart_datetime')
-    .exists({ checkNull: true, checkFalsy: true })
-    .withMessage('Data de início é obrigatória')
-    .isISO8601()
-    .withMessage('Data de início deve estar no formato ISO8601 (YYYY-MM-DDTHH:MM:SS)'),
+  // Datas
+// Adicione estas validações customizadas após as validações básicas de ISO8601
+body('eventstart_datetime').optional().isISO8601().withMessage('Data de início inválida')
+  .custom((value, { req }) => {
+    if (req.body.eventend_datetime && new Date(value) >= new Date(req.body.eventend_datetime)) {
+      throw new Error('Data de início deve ser anterior à data de término');
+    }
+    return true;
+  }),
 
-  body('eventend_datetime')
-    .exists({ checkNull: true, checkFalsy: true })
-    .withMessage('Data de término é obrigatória')
-    .isISO8601()
-    .withMessage('Data de término deve estar no formato ISO8601 (YYYY-MM-DDTHH:MM:SS)'),
+body('eventend_datetime').optional().isISO8601().withMessage('Data de término inválida')
+  .custom((value, { req }) => {
+    if (req.body.eventstart_datetime && new Date(value) <= new Date(req.body.eventstart_datetime)) {
+      throw new Error('Data de término deve ser posterior à data de início');
+    }
+    return true;
+  }),
 
-  body('opening_datetime')
-    .optional()
-    .isISO8601()
-    .withMessage('Data de abertura deve estar no formato ISO8601 (YYYY-MM-DDTHH:MM:SS)'),
+body('opening_datetime').optional().isISO8601().withMessage('Data de abertura inválida')
+  .custom((value, { req }) => {
+    // Verifica se a abertura é antes do fechamento
+    if (req.body.closing_datetime && new Date(value) >= new Date(req.body.closing_datetime)) {
+      throw new Error('Data de abertura deve ser anterior à data de fechamento');
+    }
+    
+    // Verifica se a abertura é antes do início do evento
+    if (req.body.eventstart_datetime && new Date(value) >= new Date(req.body.eventstart_datetime)) {
+      throw new Error('Data de abertura deve ser anterior ao início do evento');
+    }
+    
+    return true;
+  }),
 
-  body('closing_datetime')
-    .optional()
-    .isISO8601()
-    .withMessage('Data de fechamento deve estar no formato ISO8601 (YYYY-MM-DDTHH:MM:SS)'),
+body('closing_datetime').optional().isISO8601().withMessage('Data de fechamento inválida')
+  .custom((value, { req }) => {
+    // Verifica se o fechamento é após a abertura
+    if (req.body.opening_datetime && new Date(value) <= new Date(req.body.opening_datetime)) {
+      throw new Error('Data de fechamento deve ser posterior à data de abertura');
+    }
+    
+    // Verifica se o fechamento não é após o término do evento
+    if (req.body.eventend_datetime && new Date(value) > new Date(req.body.eventend_datetime)) {
+      throw new Error('Data de fechamento não pode ser após o término do evento');
+    }
+    
+    return true;
+  }),
 
   // Validação de endereço
   body('address')
@@ -99,11 +124,14 @@ const validateAndSanitizeEventData = [
     .withMessage('Bairro deve ser uma string')
     .trim(),
 
-  body('postal_code')
+    body('postal_code')
     .optional()
-    .isString()
-    .withMessage('Cidade deve ser uma string')
-    .trim(),  
+    .customSanitizer((value) => {
+      // Remove tudo que não for número
+      return typeof value === 'string' ? value.replace(/\D/g, '') : value;
+    })
+    .isLength({ min: 8, max: 8 })
+    .withMessage('CEP deve conter exatamente 8 dígitos'),
 
   body('city')
     .optional()

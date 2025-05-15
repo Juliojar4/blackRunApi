@@ -64,7 +64,14 @@ const validateAndSanitizeNewUser = [
   body('address').optional().isString().withMessage('Endereço deve ser uma string'),
   body('house_number').optional().isNumeric().withMessage('Número da casa deve ser um número'),
   body('neighborhood').optional().isString().withMessage('Bairro deve ser uma string'),
-  body('postal_code').optional().isPostalCode('BR').withMessage('CEP inválido'),
+  body('postal_code')
+  .optional()
+  .customSanitizer((value) => {
+    // Remove tudo que não for número
+    return typeof value === 'string' ? value.replace(/\D/g, '') : value;
+  })
+  .isLength({ min: 8, max: 8 })
+  .withMessage('CEP deve conter exatamente 8 dígitos'),
   body('city').optional().isString().withMessage('Cidade deve ser uma string'),
   body('state').optional().isLength({ min: 2, max: 2 }).withMessage('Estado deve ter 2 letras'),
   body('country').optional().isString().withMessage('País deve ser uma string'),
