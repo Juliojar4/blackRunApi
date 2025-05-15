@@ -9,12 +9,10 @@ import { formatDate } from '../helpers/dateUtils';
 dotenv.config();
 const router = express.Router();
 
-// Rota para pegar evento específico com variações e addons
 router.get('/event/:id', async (req: Request, res: Response, next: NextFunction) => {
   const { id } = req.params;
 
   try {
-    // Consulta principal com variações e addons
     const [rows] = await db.promise().query(
       `
       SELECT 
@@ -67,34 +65,33 @@ router.get('/event/:id', async (req: Request, res: Response, next: NextFunction)
       [id]
     );
 
-    if ((rows as any[]).length === 0) {
+    const rowsData = rows as any[];
+
+    if (rowsData.length === 0) {
       return next(createError(404, 'Evento não encontrado'));
     }
 
-    const firstRow = (rows as any)[0];
+    const firstRow = rowsData[0];
 
+    // Montar objeto base do evento
     const event: any = {
       id: firstRow.event_id,
       title: firstRow.event_title,
       status: firstRow.status,
       description: firstRow.description,
-      eventstart_datetime: formatDate(firstRow.eventstart_datetime),
-      eventend_datetime: formatDate(firstRow.eventend_datetime),
-      opening_datetime: formatDate(firstRow.opening_datetime),
-      closing_datetime: formatDate(firstRow.closing_datetime),
+      eventstart_datetime: firstRow.eventstart_datetime ? formatDate(firstRow.eventstart_datetime) : null,
+      eventend_datetime: firstRow.eventend_datetime ? formatDate(firstRow.eventend_datetime) : null,
+      opening_datetime: firstRow.opening_datetime ? formatDate(firstRow.opening_datetime) : null,
+      closing_datetime: firstRow.closing_datetime ? formatDate(firstRow.closing_datetime) : null,
       highlight_image: firstRow.highlight_image,
-      location: {
-        name: firstRow.location_name,
-        address: {
-          street: firstRow.address,
-          number: firstRow.address_number,
-          neighborhood: firstRow.address_neighborhood,
-          city: firstRow.city,
-          postal_code: firstRow.postal_code,
-          state: firstRow.state,
-          country: firstRow.country,
-        },
-      },
+      location_name: firstRow.location_name,
+      address: firstRow.address,
+      address_number: firstRow.address_number,
+      address_neighborhood: firstRow.address_neighborhood,
+      postal_code: firstRow.postal_code,
+      city: firstRow.city,
+      state: firstRow.state,
+      country: firstRow.country,
       maximum_capacity: firstRow.maximum_capacity,
       organizer_name: firstRow.organizer_name,
       organizer_site: firstRow.organizer_site,
@@ -104,7 +101,7 @@ router.get('/event/:id', async (req: Request, res: Response, next: NextFunction)
       rules: firstRow.rules,
       general_notice: firstRow.general_notice,
       important_notice: firstRow.important_notice,
-      hide_price: firstRow.hide_price === 1 || firstRow.hide_price === true,
+      hide_price: Boolean(firstRow.hide_price),
       visibility: firstRow.visibility,
       sponsors: [],
       ads: [],
@@ -113,70 +110,75 @@ router.get('/event/:id', async (req: Request, res: Response, next: NextFunction)
       tags: [],
     };
 
+    // Helper para parse JSON seguro
+    function safeParseJSON(data: string | null): any | null {
+      if (!data) return null;
+      try {
+        return JSON.parse(data);
+      } catch {
+        return null;
+      }
+    }
+
     // Parse official_photos (JSON or comma-separated string)
     if (firstRow.official_photos) {
-      try {
-        event.official_photos = JSON.parse(firstRow.official_photos);
-      } catch {
+      const parsedPhotos = safeParseJSON(firstRow.official_photos);
+      if (parsedPhotos && Array.isArray(parsedPhotos)) {
+        event.official_photos = parsedPhotos;
+      } else {
         event.official_photos = firstRow.official_photos.split(',').map((s: string) => s.trim());
       }
     }
 
     // Parse sponsors (JSON)
-    if (firstRow.sponsors) {
-      try {
-        event.sponsors = JSON.parse(firstRow.sponsors);
-      } catch {
-        event.sponsors = [];
-      }
+    const parsedSponsors = safeParseJSON(firstRow.sponsors);
+    if (parsedSponsors && Array.isArray(parsedSponsors)) {
+      event.sponsors = parsedSponsors;
     }
 
     // Parse ads (JSON)
-    if (firstRow.ads) {
-      try {
-        event.ads = JSON.parse(firstRow.ads);
-      } catch {
-        event.ads = [];
-      }
+    const parsedAds = safeParseJSON(firstRow.ads);
+    if (parsedAds && Array.isArray(parsedAds)) {
+      event.ads = parsedAds;
     }
 
     // Parse results (JSON)
-    if (firstRow.results) {
-      try {
-        event.results = JSON.parse(firstRow.results);
-      } catch {
-        event.results = { title: '', pdf: '' };
-      }
+    const parsedResults = safeParseJSON(firstRow.results);
+    if (parsedResults && typeof parsedResults === 'object') {
+      event.results = parsedResults;
     }
 
-    // Montar variações e addons
-    (rows as any).forEach((row: any) => {
-      let variation = event.variations.find((v: any) => v.id === row.variation_id);
+    // Montar variações e addons agrupados
+    const variationsMap = new Map<number, any>();
 
-      if (!variation && row.variation_id) {
-        variation = {
-          id: row.variation_id,
-          title: row.variation_title,
-          price: row.variation_price,
-          route_description: row.route_description,
-          official_photo: row.official_photo,
-          tickets_available: row.tickets_available,
-          addons: [],
-        };
-        event.variations.push(variation);
-      }
+    rowsData.forEach(row => {
+      if (row.variation_id) {
+        if (!variationsMap.has(row.variation_id)) {
+          variationsMap.set(row.variation_id, {
+            id: row.variation_id,
+            title: row.variation_title,
+            price: row.variation_price,
+            route_description: row.route_description,
+            official_photo: row.official_photo,
+            tickets_available: row.tickets_available,
+            addons: [],
+          });
+        }
 
-      if (variation && row.addon_id) {
-        variation.addons.push({
-          id: row.addon_id,
-          name: row.addon_name,
-          price: row.addon_price,
-          quantity_available: row.addon_quantity_available,
-        });
+        if (row.addon_id) {
+          variationsMap.get(row.variation_id).addons.push({
+            id: row.addon_id,
+            name: row.addon_name,
+            price: row.addon_price,
+            quantity_available: row.addon_quantity_available,
+          });
+        }
       }
     });
 
-    // Busca as tags relacionadas ao evento
+    event.variations = Array.from(variationsMap.values());
+
+    // Buscar tags do evento
     const [tagRows] = await db.promise().query(
       `
       SELECT t.id, t.name 

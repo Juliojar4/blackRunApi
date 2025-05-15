@@ -2,84 +2,94 @@ import express, { Request, Response } from 'express';
 import db from '../database/db';
 import { QueryError } from 'mysql2';
 import dotenv from 'dotenv';
-
-// helpers
 import { formatDate } from '../helpers/dateUtils';
+
+import { checkAuth } from '../middlewares/checkAuth';
+import { checkRole } from '../middlewares/checkRole';
 
 dotenv.config();
 const router = express.Router();
 
-// API para buscar eventos com filtro de tipo
-router.get('/events', (req: Request, res: Response) => {
-  const { type } = req.query;
+interface JwtUser {
+  id: string;
+  role: 'admin' | 'events_owner' | 'user';
+}
 
-  // Query base
-  let query = `
-    SELECT 
-        id, 
-        title, 
-        highlight_image, 
-        eventstart_datetime, 
-        eventend_datetime, 
-        opening_datetime, 
-        closing_datetime, 
-        location_name, 
-        address, 
-        address_number, 
-        address_neighborhood,
-        postal_code,  
-        city, 
-        state, 
-        country
-    FROM events
-    WHERE status = 'publicado' AND visibility = 'publico'
-  `;
+router.get(
+  '/events',
+  checkAuth,                // obrigatório estar logado
+  checkRole(['admin', 'events_owner']), // apenas admin ou events_owner
+  (req: Request, res: Response) => {
+    const { type } = req.query;
+    const user = (req as any).user as JwtUser;
 
-  // Se o parâmetro 'type' for 'future', filtra apenas eventos futuros
-  if (type === 'future') {
-    query += ` AND eventstart_datetime >= NOW()`;
-  }
+    let query = `
+      SELECT 
+          id, 
+          title, 
+          highlight_image, 
+          eventstart_datetime, 
+          eventend_datetime, 
+          opening_datetime, 
+          closing_datetime, 
+          location_name, 
+          address, 
+          address_number, 
+          address_neighborhood,
+          postal_code,  
+          city, 
+          state, 
+          country,
+          owner_event
+      FROM events
+      WHERE status = 'publicado' AND visibility = 'publico'
+    `;
 
-  // Se o parâmetro 'type' for 'past', filtra apenas eventos passados
-  if (type === 'past') {
-    query += ` AND eventend_datetime < NOW()`;
-  }
-
-  // Executando a query no banco de dados
-  db.query(query, (err: QueryError | null, rows: any[]) => {
-    if (err) return res.status(500).json({ error: 'Erro ao buscar eventos' });
-
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Nenhum evento encontrado' });
+    if (type === 'future') {
+      query += ` AND eventstart_datetime >= NOW()`;
+    } else if (type === 'past') {
+      query += ` AND eventend_datetime < NOW()`;
     }
 
-    // Formatando as datas dos eventos retornados
-    const formattedEvents = rows.map((event) => ({
-      id: event.id,
-      title: event.title,
-      highlight_image: event.highlight_image,
-      start_date: formatDate(event.eventstart_datetime),
-      end_date: formatDate(event.eventend_datetime),
-      opening_datetime: formatDate(event.opening_datetime),
-      closing_datetime: formatDate(event.closing_datetime),
-      location: {
-        name: event.location_name,
-        address: {
-          street: event.address,
-          number: event.address_number,
-          neighborhood: event.address_neighborhood,
-          postal_code: event.postal_code,
-          city: event.city,
-          state: event.state,
-          country: event.country,
-        },
-      },
-    }));
+    const params: any[] = [];
 
-    // Retornando os eventos formatados e o total de eventos
-    res.json({ events: formattedEvents, total: formattedEvents.length });
-  });
-});
+    // Se for events_owner, filtra eventos só dele
+    if (user.role === 'events_owner') {
+      query += ` AND owner_event = ?`;
+      params.push(user.id);
+    }
 
-// Exporta o router para que possa ser importado em outros arquivos
+    db.query(query, params, (err: QueryError | null, rows: any[]) => {
+      if (err) {
+        console.error('Erro ao buscar eventos:', err);
+        return res.status(500).json({ error: 'Erro ao buscar eventos', details: err.message });
+      }
+
+      if (rows.length === 0) {
+        return res.status(404).json({ error: 'Nenhum evento encontrado' });
+      }
+
+      const formattedEvents = rows.map((event) => ({
+        id: event.id,
+        title: event.title,
+        highlight_image: event.highlight_image,
+        start_date: formatDate(event.eventstart_datetime),
+        end_date: formatDate(event.eventend_datetime),
+        opening_datetime: formatDate(event.opening_datetime),
+        closing_datetime: formatDate(event.closing_datetime),
+        location_name: event.location_name,
+        address: event.address,
+        address_number: event.address_number,
+        address_neighborhood: event.address_neighborhood,
+        postal_code: event.postal_code,
+        city: event.city,
+        state: event.state,
+        country: event.country,
+      }));
+
+      res.json({ events: formattedEvents, total: formattedEvents.length });
+    });
+  }
+);
+
 export default router;
