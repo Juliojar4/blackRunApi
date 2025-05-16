@@ -40,18 +40,24 @@ router.get(
           city, 
           state, 
           country,
-          owner_event
+          owner_event,
+          status,
+          visibility
       FROM events
-      WHERE status = 'publicado' AND visibility = 'publico'
+      WHERE 1=1
     `;
 
+    // Modificação: Removido o filtro por status e visibility
+    // Agora mostra todos os eventos (publicados e rascunhos)
+
+    const params: any[] = [];
+
+    // Filtro por tipo (future/past)
     if (type === 'future') {
       query += ` AND eventstart_datetime >= NOW()`;
     } else if (type === 'past') {
       query += ` AND eventend_datetime < NOW()`;
     }
-
-    const params: any[] = [];
 
     // Se for events_owner, filtra eventos só dele
     if (user.role === 'events_owner') {
@@ -85,6 +91,8 @@ router.get(
         city: event.city,
         state: event.state,
         country: event.country,
+        status: event.status,  // Adicionado status na resposta
+        visibility: event.visibility  // Adicionado visibility na resposta
       }));
 
       res.json({ events: formattedEvents, total: formattedEvents.length });
