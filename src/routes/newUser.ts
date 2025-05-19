@@ -73,7 +73,18 @@ const validateAndSanitizeNewUser = [
   .isLength({ min: 8, max: 8 })
   .withMessage('CEP deve conter exatamente 8 dígitos'),
   body('city').optional().isString().withMessage('Cidade deve ser uma string'),
-  body('state').optional().isLength({ min: 2, max: 2 }).withMessage('Estado deve ter 2 letras'),
+  body('state')
+  .optional()
+  .isString()
+  .isLength({ min: 2, max: 2 })
+  .withMessage('Estado deve ter 2 caracteres')
+  .isIn([
+    'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO',
+    'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI',
+    'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'
+  ])
+  .withMessage('Estado inválido')
+  .trim(),
   body('country').optional().isString().withMessage('País deve ser uma string'),
   body('phone').optional().isMobilePhone('pt-BR').withMessage('Telefone inválido'),
   body('emergency_contact_phone').optional().isMobilePhone('pt-BR').withMessage('Telefone de emergência inválido'),

@@ -139,11 +139,17 @@ body('closing_datetime').optional().isISO8601().withMessage('Data de fechamento 
     .withMessage('Cidade deve ser uma string')
     .trim(),
 
-  body('state')
+    body('state')
     .optional()
     .isString()
     .isLength({ min: 2, max: 2 })
     .withMessage('Estado deve ter 2 caracteres')
+    .isIn([
+      'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO',
+      'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI',
+      'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'
+    ])
+    .withMessage('Estado inválido')
     .trim(),
 
   body('country')

@@ -83,7 +83,19 @@ const validateEventUpdate = [
     typeof value === 'string' ? value.replace(/\D/g, '') : value
   ).isLength({ min: 8, max: 8 }).withMessage('CEP deve conter exatamente 8 dígitos'),
   body('city').optional().isString(),
-  body('state').optional().isLength({ min: 2, max: 2 }).withMessage('Estado deve ter 2 letras'),
+  body('state')
+  .optional()
+  .isString()
+  .isLength({ min: 2, max: 2 })
+  .withMessage('Estado deve ter 2 caracteres')
+  .isIn([
+    'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO',
+    'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI',
+    'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'
+  ])
+  .withMessage('Estado inválido')
+  .trim(),
+  
   body('country').optional().isString(),
 
   body('organizer_name').optional().isString(),

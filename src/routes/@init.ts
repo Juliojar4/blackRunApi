@@ -48,9 +48,11 @@ import deleteOrderRoute from './deleteOrder';
 
 import deleteNotesRoute from './deleteNotes';
 
-import teamsRoute from './teams';
-
 import uploadRoute from './upload';
+
+import cepRoute from './cep';
+
+import teamsRoute from './teams';
 
 dotenv.config();
 const router = express.Router();
@@ -105,12 +107,12 @@ router.use('/', orderRoute);
 
 router.use('/', deleteNotesRoute);
 
-router.use('/', teamsRoute);
-
 router.use('/', uploadRoute);
 
+router.use('/', cepRoute);
 
 
+router.use('/', teamsRoute);
 
 
 
