@@ -51,18 +51,62 @@ router.get(
 router.get(
   '/users',
   checkAuth,
-  checkRole(['admin']),  // Apenas admin pode acessar
+  checkRole(['admin']), // Apenas admin pode acessar
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const [rows]: any[] = await db.promise().query(
-        'SELECT id, first_name, last_name, email, cpf, address, house_number, neighborhood, postal_code, city, state, country, phone, emergency_contact_phone, emergency_contact_name, birth_date, gender, marketing_opt_in, role FROM users'
-      );
+      // Sanitização e validação dos parâmetros de entrada
+      const page = Math.max(1, parseInt(req.query.page as string) || 1);
+      const limit = Math.min(Math.max(1, parseInt(req.query.limit as string) || 20), 100); // Máximo de 100
+      const offset = (page - 1) * limit;
 
-      if (!rows || rows.length === 0) {
-        return next(createError(404, 'Nenhum usuário encontrado.'));
+      const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+
+      // Base da query SQL
+      const baseQuery = `
+        SELECT id, first_name, last_name, email, cpf, address, house_number,
+               neighborhood, postal_code, city, state, country, phone,
+               emergency_contact_phone, emergency_contact_name, birth_date,
+               gender, marketing_opt_in, role
+        FROM users
+      `;
+
+      const whereClauses: string[] = [];
+      const params: any[] = [];
+
+      // Adiciona cláusula WHERE se houver termo de busca
+      if (search) {
+        whereClauses.push(`
+          LOWER(CONCAT_WS(' ', first_name, last_name, email, cpf)) LIKE ?
+        `);
+        params.push(`%${search}%`);
       }
 
-      res.status(200).json({ users: rows });
+      const whereSQL = whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : '';
+
+      // Query de contagem total
+      const countQuery = `SELECT COUNT(*) as total FROM users ${whereSQL}`;
+      const [countResult]: any[] = await db.promise().query(countQuery, params);
+      const totalUsers = countResult[0].total;
+      const totalPages = Math.ceil(totalUsers / limit);
+
+      // Query final com paginação
+      const paginatedQuery = `${baseQuery} ${whereSQL} LIMIT ? OFFSET ?`;
+      const paginatedParams = [...params, limit, offset];
+
+      const [rows]: any[] = await db.promise().query(paginatedQuery, paginatedParams);
+
+      // Envia resposta
+      res.status(200).json({
+        users: rows,
+        pagination: {
+          currentPage: page,
+          totalPages,
+          totalUsers,
+          limit,
+          hasSearch: !!search,
+          searchTerm: search
+        },
+      });
     } catch (error) {
       console.error('Erro ao buscar usuários:', error);
       return next(createError(500, 'Erro interno ao buscar usuários.'));

@@ -1,102 +1,105 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
+import createError from 'http-errors';
 import db from '../database/db';
-import { QueryError } from 'mysql2';
-import dotenv from 'dotenv';
-import { formatDate } from '../helpers/dateUtils';
-
 import { checkAuth } from '../middlewares/checkAuth';
 import { checkRole } from '../middlewares/checkRole';
-
-dotenv.config();
-const router = express.Router();
 
 interface JwtUser {
   id: string;
   role: 'admin' | 'events_owner' | 'user';
 }
 
+const router = express.Router();
+
 router.get(
   '/events',
-  checkAuth,                // obrigatório estar logado
-  checkRole(['admin', 'events_owner']), // apenas admin ou events_owner
-  (req: Request, res: Response) => {
-    const { type } = req.query;
+  checkAuth,
+  checkRole(['admin', 'events_owner']),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const user = (req as any).user as JwtUser;
+    const { type, search, status } = req.query; // Adiciona status
 
-    let query = `
-      SELECT 
+    try {
+      // Validação e sanitização dos parâmetros
+      const page = Math.max(1, parseInt(req.query.page as string) || 1);
+      const limit = Math.min(Math.max(1, parseInt(req.query.limit as string) || 20), 100);
+      const offset = (page - 1) * limit;
+      const eventType = type === 'future' || type === 'past' ? type : undefined;
+      const eventStatus = status === 'publicado' || status === 'rascunho' ? status : undefined; // Valida status
+
+      // Base da consulta SQL
+      let query = `
+        SELECT 
           id, 
           title, 
-          highlight_image, 
-          eventstart_datetime, 
-          eventend_datetime, 
-          opening_datetime, 
-          closing_datetime, 
-          location_name, 
-          address, 
-          address_number, 
-          address_neighborhood,
-          postal_code,  
           city, 
           state, 
-          country,
-          owner_event,
-          status,
-          visibility
-      FROM events
-      WHERE 1=1
-    `;
+          status
+        FROM events
+        WHERE 1=1
+      `;
+      let countQuery = `SELECT COUNT(*) as total FROM events WHERE 1=1`;
+      
+      const conditions: string[] = [];
+      const params: any[] = [];
 
-    // Modificação: Removido o filtro por status e visibility
-    // Agora mostra todos os eventos (publicados e rascunhos)
-
-    const params: any[] = [];
-
-    // Filtro por tipo (future/past)
-    if (type === 'future') {
-      query += ` AND eventstart_datetime >= NOW()`;
-    } else if (type === 'past') {
-      query += ` AND eventend_datetime < NOW()`;
-    }
-
-    // Se for events_owner, filtra eventos só dele
-    if (user.role === 'events_owner') {
-      query += ` AND owner_event = ?`;
-      params.push(user.id);
-    }
-
-    db.query(query, params, (err: QueryError | null, rows: any[]) => {
-      if (err) {
-        console.error('Erro ao buscar eventos:', err);
-        return res.status(500).json({ error: 'Erro ao buscar eventos', details: err.message });
+      // Filtro por tipo (future/past)
+      if (eventType === 'future') {
+        conditions.push(` AND eventstart_datetime >= NOW()`);
+      } else if (eventType === 'past') {
+        conditions.push(` AND eventend_datetime < NOW()`);
       }
 
-      if (rows.length === 0) {
-        return res.status(404).json({ error: 'Nenhum evento encontrado' });
+      // Filtro por search
+      if (search && typeof search === 'string') {
+        const searchTerm = `%${search.toLowerCase()}%`;
+        conditions.push(` AND (LOWER(title) LIKE ? OR LOWER(city) LIKE ?)`);
+        params.push(searchTerm, searchTerm);
       }
 
-      const formattedEvents = rows.map((event) => ({
-        id: event.id,
-        title: event.title,
-        highlight_image: event.highlight_image,
-        eventstart_datetime: formatDate(event.eventstart_datetime),
-        eventend_datetime: formatDate(event.eventend_datetime),
-        opening_datetime: formatDate(event.opening_datetime),
-        closing_datetime: formatDate(event.closing_datetime),
-        location_name: event.location_name,
-        address: event.address,
-        address_number: event.address_number,
-        address_neighborhood: event.address_neighborhood,
-        postal_code: event.postal_code,
-        city: event.city,
-        state: event.state,
-        country: event.country,
-        status: event.status,  // Adicionado status na resposta
-        visibility: event.visibility  // Adicionado visibility na resposta
-      }));
+      // Filtro por status
+      if (eventStatus) {
+        conditions.push(` AND status = ?`);
+        params.push(eventStatus);
+      }
 
-      res.json({ events: formattedEvents, total: formattedEvents.length });
-    });
+      // Filtro por owner
+      if (user.role === 'events_owner') {
+        conditions.push(` AND owner_event = ?`);
+        params.push(user.id);
+      }
+
+      // Adiciona condições às queries
+      query += conditions.join('');
+      countQuery += conditions.join('');
+
+      // Executa a contagem total
+      const [countResult]: any[] = await db.promise().query(countQuery, params);
+      const totalEvents = countResult[0].total;
+      const totalPages = Math.ceil(totalEvents / limit);
+
+      // Adiciona paginação
+      query += ` LIMIT ? OFFSET ?`;
+      const queryParams = [...params, limit, offset];
+      
+      // Executa a query principal
+      const [rows]: any[] = await db.promise().query(query, queryParams);
+
+      res.status(200).json({
+        events: rows,
+        pagination: {
+          currentPage: page,
+          totalPages,
+          totalEvents,
+          limit,
+          hasSearch: !!search,
+          searchTerm: search?.toString() || ''
+        }
+      });
+    } catch (error) {
+      console.error('Erro ao buscar eventos:', error);
+      return next(createError(500, 'Erro interno ao buscar eventos.'));
+    }
   }
 );
 
