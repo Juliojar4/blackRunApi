@@ -248,10 +248,6 @@ CREATE TABLE ceps (
   bairro VARCHAR(255),
   localidade VARCHAR(255) NOT NULL,
   uf CHAR(2) NOT NULL,
-  ibge VARCHAR(7),
-  gia VARCHAR(10),
-  ddd VARCHAR(2),
-  siafi VARCHAR(7),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_cep (cep)
 );

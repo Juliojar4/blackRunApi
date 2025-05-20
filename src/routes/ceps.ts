@@ -62,29 +62,6 @@ const validateAndSanitizeCep = [
     ])
     .withMessage('UF inválida'),
 
-  body('ibge')
-    .optional()
-    .isString()
-    .withMessage('IBGE deve ser uma string')
-    .trim(),
-
-  body('gia')
-    .optional()
-    .isString()
-    .withMessage('GIA deve ser uma string')
-    .trim(),
-
-  body('ddd')
-    .optional()
-    .isString()
-    .withMessage('DDD deve ser uma string')
-    .trim(),
-
-  body('siafi')
-    .optional()
-    .isString()
-    .withMessage('SIAFI deve ser uma string')
-    .trim(),
 ];
 
 // Rota GET para consultar CEP
@@ -156,16 +133,12 @@ router.get(
           bairro,
           localidade,
           uf,
-          ibge,
-          gia,
-          ddd,
-          siafi,
         } = viaCepData;
 
         const insertQuery = `
           INSERT INTO ceps (
-            cep, logradouro, bairro, localidade, uf, ibge, gia, ddd, siafi
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            cep, logradouro, bairro, localidade, uf
+          ) VALUES (?, ?, ?, ?, ?)
         `;
 
         const values = [
@@ -174,10 +147,6 @@ router.get(
           bairro || null,
           localidade,
           uf,
-          ibge || null,
-          gia || null,
-          ddd || null,
-          siafi || null,
         ];
 
         try {
@@ -230,10 +199,6 @@ router.post(
       bairro,
       localidade,
       uf,
-      ibge,
-      gia,
-      ddd,
-      siafi,
     } = req.body;
 
     try {
@@ -251,8 +216,8 @@ router.post(
 
       const insertQuery = `
         INSERT INTO ceps (
-          cep, logradouro, bairro, localidade, uf, ibge, gia, ddd, siafi
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          cep, logradouro, bairro, localidade, uf
+        ) VALUES (?, ?, ?, ?, ?)
       `;
 
       const values = [
@@ -261,10 +226,6 @@ router.post(
         bairro || null,
         localidade,
         uf,
-        ibge || null,
-        gia || null,
-        ddd || null,
-        siafi || null,
       ];
 
       await db.promise().query(insertQuery, values);
