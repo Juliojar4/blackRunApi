@@ -17,15 +17,12 @@ import myContactsRoute from './myContacts';
 
 import neweventRoute from './newEvent';
 import editEventRoute from './editEvent';
-import eventsvariationsRoute from './eventsVariations';
-import eventsAddonsRoute from './eventsAddons';
-import eventsTagsRoute from './eventsTags';
+
 import deleteEventRoute from './deleteEvent';
 import searchRoute from './search';
-import eventsRoute from './events';
+import eventsRoute from './eventsAdmin';
 import eventRoute from './event';
 import contactRoute from './contact';
-import addeventresultRoute from './addEventResult';
 
 import sponsorsRoute from './sponsors';
 import adsRoute from './ads';
@@ -50,7 +47,7 @@ import deleteNotesRoute from './deleteNotes';
 
 import uploadRoute from './upload';
 
-import cepRoute from './cep';
+import cepsRoute from './ceps';
 
 import teamsRoute from './teams';
 
@@ -74,17 +71,13 @@ router.use('/', myContactsRoute);
 
 router.use('/', neweventRoute);
 router.use('/', editEventRoute);
-router.use('/', eventsvariationsRoute);
-router.use('/', eventsAddonsRoute);
 
-router.use('/', eventsTagsRoute);
 router.use('/', deleteEventRoute);
 router.use('/', searchRoute);
 router.use('/', eventsRoute);
 
 router.use('/', eventRoute);
 router.use('/', contactRoute);
-router.use('/', addeventresultRoute);
 
 router.use('/', sponsorsRoute);
 router.use('/', adsRoute);
@@ -109,7 +102,7 @@ router.use('/', deleteNotesRoute);
 
 router.use('/', uploadRoute);
 
-router.use('/', cepRoute);
+router.use('/', cepsRoute);
 
 
 router.use('/', teamsRoute);
