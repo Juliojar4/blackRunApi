@@ -1,3 +1,4 @@
+//teste git ta configurado certo
 cron para reverter stock automatico verifica a cada 1 minuto
 
 crontab -e
