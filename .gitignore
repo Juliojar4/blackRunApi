@@ -1,5 +1,7 @@
 # Ignorar pastas e arquivos
 uploads/
+src/helpers/cep/logradouro.sql
+
 
 # Ignorar arquivo de variáveis de ambiente
 .env
