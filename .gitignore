@@ -1,5 +1,6 @@
-# Ignorar pasta de uploads
+# Ignorar pastas e arquivos
 uploads/
+logradouro.sql
 
 # Ignorar arquivo de variáveis de ambiente
 .env

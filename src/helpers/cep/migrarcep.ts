@@ -1,4 +1,4 @@
-//para rodar execute npx tsx migrar.ts
+// para rodar execute npx tsx migrar.ts
 
 import mysql from 'mysql2/promise';
 import fs from 'fs/promises';
@@ -21,7 +21,7 @@ function parseInsertValues(sql: string, tableName: string): any[] {
 
     for (const row of rows) {
       const fields = row.split(/,(?=(?:[^']*'[^']*')*[^']*$)/).map(val => {
-        const trimmed = (val as string).trim(); // 👈 fix aplicado aqui
+        const trimmed = (val as string).trim();
         if (trimmed === 'NULL') return null;
         if (trimmed.startsWith("'") && trimmed.endsWith("'")) {
           return trimmed.slice(1, -1).replace(/\\'/g, "'");
@@ -30,7 +30,6 @@ function parseInsertValues(sql: string, tableName: string): any[] {
       });
       values.push(fields);
     }
-    
   }
 
   return values;
@@ -38,10 +37,10 @@ function parseInsertValues(sql: string, tableName: string): any[] {
 
 async function migrarCeps() {
   const db = await mysql.createConnection({
-    host: '',
-    user: '',
+    host: '127.0.0.1',
+    user: 'root',
     password: '',
-    database: '',
+    database: 'blackrun',
   });
 
   console.log('📂 Lendo arquivos SQL...');
@@ -82,7 +81,15 @@ async function migrarCeps() {
     }
 
     const cepNumerico = cep.replace(/\D/g, '');
-    const logradouro = `${tipo || ''} ${descricao}`.trim();
+
+    // Remove número no final da descrição da rua (ex: "Rua ABC 123 A" vira "Rua ABC")
+    const descricaoSemNumero = descricao.replace(/\s+\d+.*$/, '').trim();
+
+    let logradouro = `${tipo || ''} ${descricaoSemNumero}`.trim();
+
+    // Remove vírgula (,) e espaços no final, se existir
+    logradouro = logradouro.replace(/[, ]+$/, '');
+
     const localidade = cidade.descricao;
 
     try {
@@ -104,7 +111,6 @@ async function migrarCeps() {
         console.error(`❌ Erro desconhecido ao inserir CEP ${cep}:`, err);
       }
     }
-    
 
     progressBar.increment();
   }
