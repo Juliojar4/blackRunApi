@@ -1,4 +1,5 @@
 # Ignorar pastas e arquivos
+node_modules/
 uploads/
 src/helpers/cep/logradouro.sql
 

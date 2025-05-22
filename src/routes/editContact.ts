@@ -6,7 +6,6 @@ import { checkAuth } from '../middlewares/checkAuth';
 import { checkRole } from '../middlewares/checkRole';
 import { isValidCPF } from '../helpers/cpfHelper';
 import { sanitizeText } from '../helpers/sanitizeText';
-import { convertToDatabaseFormat } from '../helpers/dateUtils';
 
 const router = express.Router();
 
@@ -42,39 +41,7 @@ const validateAndSanitizeEditContact = [
     })
     .customSanitizer((value) => sanitizeText(value)),
 
-  body('birth_date')
-    .optional()
-    .custom((value) => {
-      if (value) {
-        const regex = /^(\d{2})-(\d{2})-(\d{4})$/;
-        const match = value.match(regex);
-
-        if (!match) {
-          throw new Error('Formato de data de nascimento inválido. Use DD-MM-YYYY');
-        }
-
-        const day = parseInt(match[1], 10);
-        const month = parseInt(match[2], 10) - 1;
-        const year = parseInt(match[3], 10);
-
-        const date = new Date(year, month, day);
-
-        if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
-          throw new Error('Data de nascimento inválida');
-        }
-
-        const today = new Date();
-        const age = today.getFullYear() - year - (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day) ? 1 : 0);
-
-        if (age > 120) {
-          throw new Error('Data de nascimento inválida: idade acima de 120 anos');
-        }
-        if (age < 0) {
-          throw new Error('Data de nascimento inválida: data no futuro');
-        }
-      }
-      return true;
-    }),
+  body('birth_date').optional().isDate().withMessage('Data de nascimento inválida'),
 
   body('gender')
     .optional()
@@ -198,7 +165,7 @@ router.put(
       }
       if (birth_date) {
         updates.push('birth_date = ?');
-        values.push(convertToDatabaseFormat(birth_date));
+        values.push(birth_date);
       }
       if (gender) {
         updates.push('gender = ?');
