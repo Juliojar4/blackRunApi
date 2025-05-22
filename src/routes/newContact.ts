@@ -5,7 +5,6 @@ import { body, validationResult } from 'express-validator';
 import { checkAuth } from '../middlewares/checkAuth';
 import { isValidCPF } from '../helpers/cpfHelper';
 import { sanitizeText } from '../helpers/sanitizeText';
-import { convertToDatabaseFormat } from '../helpers/dateUtils';
 
 const router = express.Router();
 
@@ -40,39 +39,7 @@ const validateAndSanitizeNewContact = [
     })
     .customSanitizer((value) => sanitizeText(value)),
 
-  body('birth_date')
-    .exists({ checkNull: true, checkFalsy: true })
-    .withMessage('Data de nascimento é obrigatória.')
-    .custom((value) => {
-      const regex = /^(\d{2})-(\d{2})-(\d{4})$/;
-      const match = value.match(regex);
-
-      if (!match) {
-        throw new Error('Formato de data de nascimento inválido. Use dd-MM-yyyy.');
-      }
-
-      const day = parseInt(match[1], 10);
-      const month = parseInt(match[2], 10) - 1; 
-      const year = parseInt(match[3], 10);
-
-      const date = new Date(year, month, day);
-
-      if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
-        throw new Error('Data de nascimento inválida.');
-      }
-
-      const today = new Date();
-      const age = today.getFullYear() - year - (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day) ? 1 : 0);
-
-      if (age > 120) {
-        throw new Error('Data de nascimento inválida: idade acima de 120 anos.');
-      }
-      if (age < 0) {
-        throw new Error('Data de nascimento inválida: data no futuro.');
-      }
-
-      return true;
-    }),
+  body('birth_date').optional().isDate().withMessage('Data de nascimento inválida'),
 
   body('gender')
     .exists({ checkNull: true, checkFalsy: true })
@@ -147,9 +114,6 @@ router.post(
         return next(createError(409, 'Você já possui um contato com esse CPF.'));
       }
     
-      // Convertendo a data de nascimento
-      const formattedBirthDate = birth_date ? convertToDatabaseFormat(birth_date) : null;
-    
       const insertQuery = `
         INSERT INTO contacts (
           user_id, first_name, last_name, cpf, birth_date, gender, phone, email, emergency_contact_name, emergency_contact_phone
@@ -161,7 +125,7 @@ router.post(
         first_name,
         last_name,
         cpf,
-        formattedBirthDate,
+        birth_date,
         gender,
         phone || null,
         email || null,
