@@ -99,12 +99,19 @@ router.post(
   checkAuthOptional,
   validateAndSanitizeNewUser,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    // Log incoming request data
+    console.log('Request Body:', JSON.stringify(req.body, null, 2));
+    console.log('Request Headers:', req.headers);
+
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       const errorMessages = errors.array().map((error: any) => ({
         field: error.param,
         message: error.msg,
       }));
+
+      // Log validation errors
+      console.log('Validation Errors:', errorMessages);
 
       const errorDetail = errorMessages.map((err) => `${err.message}`).join(', ');
       return next(createError(400, {
@@ -124,6 +131,9 @@ router.post(
       if (role && role !== 'user') {
         const requester = (req as any).user;
 
+        // Log role check
+        console.log('Role Check - Requested Role:', role, 'Requester:', requester);
+
         if (!requester || requester.role !== 'admin') {
           return next(createError(403, 'Apenas administradores podem definir um cargo'));
         }
@@ -135,6 +145,8 @@ router.post(
           'SELECT id FROM users WHERE cpf = ?',
           [cpf]
         );
+        // Log CPF check
+        console.log('CPF Check - CPF:', cpf, 'Existing User:', existingUser);
         if (existingUser.length > 0) {
           return next(createError(409, 'CPF já em uso'));
         }
@@ -145,6 +157,8 @@ router.post(
         'SELECT id FROM users WHERE email = ?',
         [email]
       );
+      // Log email check
+      console.log('Email Check - Email:', email, 'Existing Email:', existingEmail);
       if (existingEmail.length > 0) {
         return next(createError(409, 'Email já em uso'));
       }
@@ -182,7 +196,14 @@ router.post(
         role && (req as any).user?.role === 'admin' ? role : 'user'
       ];
 
+      // Log query and values
+      console.log('Database Query:', insertQuery);
+      console.log('Query Values:', values);
+
       await db.promise().query(insertQuery, values);
+
+      // Log successful user creation
+      console.log('User Created Successfully - Email:', email);
 
       res.status(201).json({ message: 'Usuário criado com sucesso' });
     } catch (error) {

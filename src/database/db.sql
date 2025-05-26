@@ -8,6 +8,7 @@ CREATE TABLE events (
     title VARCHAR(255) NOT NULL,
     status ENUM('publicado', 'rascunho') DEFAULT 'rascunho',
     description TEXT,
+    preview_image TEXT,
     highlight_image TEXT,
     maximum_capacity INT DEFAULT NULL,
 
@@ -40,6 +41,7 @@ CREATE TABLE events (
 
     -- Info adicionais
     general_info TEXT,
+    cloud_photos TEXT,
     official_photos TEXT,           -- String separada por vírgula ou JSON
     rules TEXT,
     general_notice TEXT,

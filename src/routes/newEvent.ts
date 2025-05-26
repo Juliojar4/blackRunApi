@@ -52,58 +52,62 @@ const validateAndSanitizeEventData = [
     .withMessage('URL do site do organizador inválida'),
 
   // Validação da imagem
+  body('preview_image')
+    .optional()
+    .isURL()
+    .withMessage('URL da imagem de destaque inválida'),
+
   body('highlight_image')
     .optional()
     .isURL()
     .withMessage('URL da imagem de destaque inválida'),
 
   // Datas
-// Adicione estas validações customizadas após as validações básicas de ISO8601
-body('eventstart_datetime').optional().isISO8601().withMessage('Data de início inválida')
-  .custom((value, { req }) => {
-    if (req.body.eventend_datetime && new Date(value) >= new Date(req.body.eventend_datetime)) {
-      throw new Error('Data de início deve ser anterior à data de término');
-    }
-    return true;
-  }),
+  body('eventstart_datetime').optional().isISO8601().withMessage('Data de início inválida')
+    .custom((value, { req }) => {
+      if (req.body.eventend_datetime && new Date(value) >= new Date(req.body.eventend_datetime)) {
+        throw new Error('Data de início deve ser anterior à data de término');
+      }
+      return true;
+    }),
 
-body('eventend_datetime').optional().isISO8601().withMessage('Data de término inválida')
-  .custom((value, { req }) => {
-    if (req.body.eventstart_datetime && new Date(value) <= new Date(req.body.eventstart_datetime)) {
-      throw new Error('Data de término deve ser posterior à data de início');
-    }
-    return true;
-  }),
-
-body('opening_datetime').optional().isISO8601().withMessage('Data de abertura inválida')
-  .custom((value, { req }) => {
-    // Verifica se a abertura é antes do fechamento
-    if (req.body.closing_datetime && new Date(value) >= new Date(req.body.closing_datetime)) {
-      throw new Error('Data de abertura deve ser anterior à data de fechamento');
-    }
-    
-    // Verifica se a abertura é antes do início do evento
-    if (req.body.eventstart_datetime && new Date(value) >= new Date(req.body.eventstart_datetime)) {
-      throw new Error('Data de abertura deve ser anterior ao início do evento');
-    }
-    
-    return true;
-  }),
-
-body('closing_datetime').optional().isISO8601().withMessage('Data de fechamento inválida')
-  .custom((value, { req }) => {
-    // Verifica se o fechamento é após a abertura
-    if (req.body.opening_datetime && new Date(value) <= new Date(req.body.opening_datetime)) {
-      throw new Error('Data de fechamento deve ser posterior à data de abertura');
-    }
-    
-    // Verifica se o fechamento não é após o término do evento
-    if (req.body.eventend_datetime && new Date(value) > new Date(req.body.eventend_datetime)) {
-      throw new Error('Data de fechamento não pode ser após o término do evento');
-    }
-    
-    return true;
-  }),
+    body('eventstart_datetime').optional().isISO8601().withMessage('Data de início inválida')
+    .custom((value, { req }) => {
+      if (req.body.eventend_datetime && new Date(value) >= new Date(req.body.eventend_datetime)) {
+        throw new Error('Data de início deve ser anterior à data de término');
+      }
+      return true;
+    }),
+  
+  body('eventend_datetime').optional().isISO8601().withMessage('Data de término inválida')
+    .custom((value, { req }) => {
+      if (req.body.eventstart_datetime && new Date(value) <= new Date(req.body.eventstart_datetime)) {
+        throw new Error('Data de término deve ser posterior à data de início');
+      }
+      return true;
+    }),
+  
+  body('opening_datetime').optional().isISO8601().withMessage('Data de abertura inválida')
+    .custom((value, { req }) => {
+      if (req.body.closing_datetime && new Date(value) >= new Date(req.body.closing_datetime)) {
+        throw new Error('Data de abertura deve ser anterior à data de fechamento');
+      }
+      if (req.body.eventstart_datetime && new Date(value) >= new Date(req.body.eventstart_datetime)) {
+        throw new Error('Data de abertura deve ser anterior ao início do evento');
+      }
+      return true;
+    }),
+  
+  body('closing_datetime').optional().isISO8601().withMessage('Data de fechamento inválida')
+    .custom((value, { req }) => {
+      if (req.body.opening_datetime && new Date(value) <= new Date(req.body.opening_datetime)) {
+        throw new Error('Data de fechamento deve ser posterior à data de abertura');
+      }
+      if (req.body.eventend_datetime && new Date(value) > new Date(req.body.eventend_datetime)) {
+        throw new Error('Data de fechamento não pode ser após o término do evento');
+      }
+      return true;
+    }),
 
   // Validação de endereço
   body('address')
@@ -165,6 +169,11 @@ body('closing_datetime').optional().isISO8601().withMessage('Data de fechamento 
     .trim(),
 
   // Validação de fotos oficiais
+  body('cloud_photos')
+  .optional()
+  .isURL()
+  .withMessage('URL da imagem de destaque inválida'),
+
   body('official_photos')
     .optional()
     .isArray()
@@ -323,6 +332,7 @@ router.post(
     const {
       title,
       description,
+      preview_image,
       highlight_image,
       eventstart_datetime,
       eventend_datetime,
@@ -340,6 +350,7 @@ router.post(
       organizer_site,
       organizer_phone,
       general_info,
+      cloud_photos,
       official_photos,
       rules,
       general_notice,
@@ -360,26 +371,27 @@ router.post(
     try {
       const eventQuery = `
         INSERT INTO events (
-          title, description, highlight_image,
+          title, description, preview_image, highlight_image,
           eventstart_datetime, eventend_datetime, 
           opening_datetime, closing_datetime,
           location_name,
           address, address_number, address_neighborhood,
           postal_code, city, state, country,
           organizer_name, organizer_site, organizer_phone,
-          general_info, official_photos, rules,
+          general_info, cloud_photos, official_photos, rules,
           general_notice, important_notice,
           hide_price, status, visibility,
           sponsors, ads, results,
           maximum_capacity,
           owner_event, updated_by,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
       `;
 
       const eventValues = [
         title,
         description || null,
+        preview_image || null,
         highlight_image || null,
         eventstart_datetime,
         eventend_datetime,
@@ -397,6 +409,7 @@ router.post(
         organizer_site || null,
         organizer_phone || null,
         general_info || null,
+        cloud_photos || null,
         official_photos ? JSON.stringify(official_photos) : null,
         rules || null,
         general_notice || null,

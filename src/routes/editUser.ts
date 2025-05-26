@@ -123,6 +123,19 @@ router.put(
   checkRole(['admin', 'events_owner', 'user']),
   validateAndSanitizeUserEdit,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    // Log inicial da requisição
+    console.log('Iniciando atualização de usuário', {
+      endpoint: `/user/${req.params.id}`,
+      method: 'PUT',
+      timestamp: new Date().toISOString(),
+      requester: {
+        id: (req as any).user.id,
+        role: (req as any).user.role
+      },
+      body: req.body,
+      params: req.params
+    });
+
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       const errorMessages = errors.array().map((error: any) => ({
@@ -131,6 +144,13 @@ router.put(
       }));
 
       const errorDetail = errorMessages.map((err) => `${err.message}`).join(', ');
+      
+      console.error('Erro de validação', {
+        status: 400,
+        validationErrors: errorMessages,
+        requestBody: req.body
+      });
+      
       return next(createError(400, {
         message: `Erro de validação: ${errorDetail}`,
         errors: errorMessages,
@@ -144,10 +164,20 @@ router.put(
 
     // Verifica permissões
     if (userId !== parseInt(id, 10) && requesterRole !== 'admin') {
+      console.warn('Tentativa de edição não autorizada', {
+        userIdAttempting: userId,
+        targetUserId: id,
+        reason: 'Usuário não admin tentando editar outra conta'
+      });
       return next(createError(403, 'Você só pode editar a própria conta'));
     }
 
     if (req.body.password && userId !== parseInt(id, 10) && requesterRole !== 'admin') {
+      console.warn('Tentativa de alteração de senha não autorizada', {
+        userIdAttempting: userId,
+        targetUserId: id,
+        reason: 'Tentativa de alterar senha de outro usuário sem permissão'
+      });
       return next(createError(403, 'Você não tem permissão para alterar a senha de outro usuário'));
     }
 
@@ -155,6 +185,11 @@ router.put(
       // Verifica se o usuário existe
       const [user]: any[] = await db.promise().query('SELECT role FROM users WHERE id = ?', [id]);
       if (user.length === 0) {
+        console.error('Usuário não encontrado', {
+          targetUserId: id,
+          queryExecuted: 'SELECT role FROM users WHERE id = ?',
+          queryParams: [id]
+        });
         return next(createError(404, 'Usuário não encontrado'));
       }
 
@@ -162,20 +197,38 @@ router.put(
 
       // Verifica permissões específicas por role
       if (userId != id && requesterRole === 'user') {
+        console.warn('Tentativa de edição não autorizada por usuário comum', {
+          userIdAttempting: userId,
+          targetUserId: id
+        });
         return next(createError(403, 'Você só pode editar a própria conta'));
       }
 
       if (userId != id && requesterRole === 'events_owner') {
+        console.warn('Tentativa de edição não autorizada por events_owner', {
+          userIdAttempting: userId,
+          targetUserId: id
+        });
         return next(createError(403, 'Você só pode editar a própria conta'));
       }
 
       // Verifica alteração de role
       if (requestedRoleChange !== undefined) {
         if (requesterRole !== 'admin') {
+          console.warn('Tentativa não autorizada de alteração de role', {
+            userIdAttempting: userId,
+            targetUserId: id,
+            requestedRole: requestedRoleChange,
+            reason: 'Usuário não admin tentando alterar role'
+          });
           return next(createError(403, 'Apenas administradores podem alterar o cargo de um usuário'));
         }
 
         if (parseInt(id, 10) === userId) {
+          console.warn('Tentativa de auto-alteração de role', {
+            userId: userId,
+            requestedRole: requestedRoleChange
+          });
           return next(createError(403, 'Um administrador não pode alterar seu próprio cargo'));
         }
       }
@@ -184,6 +237,10 @@ router.put(
       const camposProibidos = ['created_at', 'updated_at', 'updated_by'];
       for (const campo of camposProibidos) {
         if (req.body.hasOwnProperty(campo)) {
+          console.warn('Campo proibido na requisição', {
+            campoProibido: campo,
+            requestBody: req.body
+          });
           return next(createError(400, `O campo '${campo}' não pode ser alterado por esta rota`));
         }
       }
@@ -195,41 +252,39 @@ router.put(
           [cpf, id]
         );
         if (existingCpf.length > 0) {
+          console.error('CPF duplicado encontrado', {
+            cpf: cpf,
+            existingUserId: existingCpf[0].id,
+            targetUserId: id
+          });
           return next(createError(409, 'O CPF informado já está em uso'));
         }
       }
 
       // Prepara os campos para atualização
-      const {
-        first_name, last_name, email, password,
-        address, house_number, neighborhood, postal_code,
-        city, state, country, phone, emergency_contact_phone,
-        emergency_contact_name, birth_date, gender, marketing_opt_in
-      } = req.body;
-
       const updateFields: any = {
-        first_name,
-        last_name,
-        email,
+        first_name: req.body.first_name,
+        last_name: req.body.last_name,
+        email: req.body.email,
         cpf,
-        address,
-        house_number,
-        neighborhood,
-        postal_code,
-        city,
-        state,
-        country,
-        phone,
-        emergency_contact_phone,
-        emergency_contact_name,
-        birth_date,
-        gender,
-        marketing_opt_in,
+        address: req.body.address,
+        house_number: req.body.house_number,
+        neighborhood: req.body.neighborhood,
+        postal_code: req.body.postal_code,
+        city: req.body.city,
+        state: req.body.state,
+        country: req.body.country,
+        phone: req.body.phone,
+        emergency_contact_phone: req.body.emergency_contact_phone,
+        emergency_contact_name: req.body.emergency_contact_name,
+        birth_date: req.body.birth_date,
+        gender: req.body.gender,
+        marketing_opt_in: req.body.marketing_opt_in,
         updated_by: userId,
       };
 
-      if (password) {
-        updateFields.password = await bcrypt.hash(password, 12);
+      if (req.body.password) {
+        updateFields.password = await bcrypt.hash(req.body.password, 12);
       }
 
       if (requestedRoleChange !== undefined) {
@@ -244,8 +299,18 @@ router.put(
       });
 
       if (Object.keys(updateFields).length === 0) {
+        console.error('Nenhum campo válido para atualização', {
+          requestBody: req.body,
+          processedFields: updateFields
+        });
         return next(createError(400, 'Nenhum campo válido fornecido para atualização'));
       }
+
+      // Log antes da atualização
+      console.log('Campos a serem atualizados', {
+        userId: id,
+        fields: updateFields
+      });
 
       // Executa a atualização
       const setValues = Object.keys(updateFields).map(key => `${key} = ?`).join(', ');
@@ -258,12 +323,30 @@ router.put(
       );
 
       if (result.affectedRows === 0) {
+        console.error('Nenhuma linha afetada na atualização', {
+          query: `UPDATE users SET ${setValues} WHERE id = ?`,
+          params: values,
+          result: result
+        });
         return next(createError(404, 'Usuário não encontrado'));
       }
 
+      // Log de sucesso
+      console.log('Usuário atualizado com sucesso', {
+        userId: id,
+        updatedFields: Object.keys(updateFields),
+        timestamp: new Date().toISOString()
+      });
+
       res.status(200).json({ message: 'Usuário atualizado com sucesso', userId: id });
     } catch (error) {
-      console.error('Erro ao atualizar usuário:', error);
+      console.error('Erro ao atualizar usuário:', {
+        error: error instanceof Error ? error.message : 'Erro desconhecido',
+        stack: error instanceof Error ? error.stack : undefined,
+        requestBody: req.body,
+        params: req.params,
+        timestamp: new Date().toISOString()
+      });
       return next(createError(500, 'Erro interno ao atualizar usuário'));
     }
   }

@@ -25,6 +25,7 @@ const validateEventUpdate = [
 
   body('title').optional().isString().withMessage('Título deve ser uma string').customSanitizer(sanitizeText),
   body('description').optional().isString(),
+  body('preview_image').optional().isURL().withMessage('Imagem de destaque deve ser uma URL válida'),
   body('highlight_image').optional().isURL().withMessage('Imagem de destaque deve ser uma URL válida'),
   body('status').optional().isIn(['publicado', 'rascunho']).withMessage('Status inválido'),
   body('maximum_capacity').optional().isInt({ min: 1 }).withMessage('Capacidade máxima deve ser um número positivo'),
@@ -103,6 +104,7 @@ const validateEventUpdate = [
   body('organizer_phone').optional().isString(),
 
   body('general_info').optional().isString().customSanitizer(sanitizeText),
+  body('cloud_photos').optional().isURL().withMessage('Imagem de destaque deve ser uma URL válida'),
   body('official_photos').optional().isArray().withMessage('Fotos oficiais devem ser uma lista de URLs'),
   body('rules').optional().isString(),
   body('general_notice').optional().isString(),
