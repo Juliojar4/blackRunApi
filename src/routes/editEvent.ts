@@ -197,10 +197,13 @@ router.put(
 
           // Verificar se todas as variações enviadas pertencem ao evento
           if (sentVarIds.length > 0) {
+            console.log("Variation IDs enviados:", sentVarIds);
+            console.log("Event ID:", eventId);
             const [validVars]: any = await connection.query(
               'SELECT id FROM variations WHERE id IN (?) AND event_id = ?',
               [sentVarIds, eventId]
             );
+            console.log("Variações válidas encontradas:", validVars);
             
             if (validVars.length !== sentVarIds.length) {
               await connection.rollback();
