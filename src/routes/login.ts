@@ -76,6 +76,7 @@ router.post(
         {
           id: user.id,
           name: user.first_name,
+          role: user.role,
           type: tokenType,
         },
         JWT_SECRET,
