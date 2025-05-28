@@ -31,7 +31,7 @@ router.get(
 
     try {
       const [rows]: any[] = await db.promise().query(
-        'SELECT id, first_name, last_name, email, cpf, address, house_number, neighborhood, postal_code, city, state, country, phone, emergency_contact_phone, emergency_contact_name, birth_date, gender, marketing_opt_in FROM users WHERE id = ?',
+        'SELECT id, role, first_name, last_name, email, cpf, address, house_number, neighborhood, postal_code, city, state, country, phone, emergency_contact_phone, emergency_contact_name, birth_date, gender, marketing_opt_in FROM users WHERE id = ?',
         [id]
       );
 
@@ -63,7 +63,7 @@ router.get(
 
       // Base da query SQL
       const baseQuery = `
-        SELECT id, first_name, last_name, email, cpf, address, house_number,
+        SELECT id, role, first_name, last_name, email, cpf, address, house_number,
                neighborhood, postal_code, city, state, country, phone,
                emergency_contact_phone, emergency_contact_name, birth_date,
                gender, marketing_opt_in, role
@@ -76,7 +76,7 @@ router.get(
       // Adiciona cláusula WHERE se houver termo de busca
       if (search) {
         whereClauses.push(`
-          LOWER(CONCAT_WS(' ', first_name, last_name, email, cpf)) LIKE ?
+          LOWER(CONCAT_WS(' ', role, first_name, last_name, email, cpf)) LIKE ?
         `);
         params.push(`%${search}%`);
       }
