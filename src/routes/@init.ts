@@ -51,6 +51,8 @@ import cepsRoute from './ceps';
 
 import teamsRoute from './teams';
 
+import refreshTokenRoute from './refreshToken';
+
 dotenv.config();
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'blackrun';
@@ -104,8 +106,10 @@ router.use('/', uploadRoute);
 
 router.use('/', cepsRoute);
 
-
 router.use('/', teamsRoute);
+
+router.use('/', refreshTokenRoute );
+
 
 
 
