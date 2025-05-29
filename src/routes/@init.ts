@@ -51,7 +51,7 @@ import cepsRoute from './ceps';
 
 import teamsRoute from './teams';
 
-import refreshTokenRoute from './refreshtoken';
+import refreshTokenRoute from './refreshToken';
 
 dotenv.config();
 const router = express.Router();

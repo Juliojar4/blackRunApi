@@ -44,7 +44,7 @@ export async function checkAuth(req: Request, res: Response, next: NextFunction)
       .query('SELECT id, first_name, last_name, role FROM users WHERE id = ?', [decoded.id]);
 
     if (!rows.length) {
-      console.warn("❌ [Auth] Usuário ID ${decoded.id} não encontrado no banco");
+      console.warn(`❌ [Auth] Usuário ID ${decoded.id} não encontrado no banco`);
       return next(createError(404, 'Usuário não encontrado'));
     }
 
@@ -52,7 +52,9 @@ export async function checkAuth(req: Request, res: Response, next: NextFunction)
 
     // 🔄 Verifica se o role mudou
     if (user.role !== decoded.role) {
-      console.log("[Auth] Role mudou de '${decoded.role}' para '${user.role}'. Gerando novo token");
+      console.log(
+        `🔄 [Auth] Role mudou de '${decoded.role}' para '${user.role}'. Gerando novo token...`
+      );
 
       const newToken = jwt.sign(
         {
@@ -98,7 +100,7 @@ export async function checkAuth(req: Request, res: Response, next: NextFunction)
   }
 }
 
-// 🌟 Extensão da interface Request para incluir user
+// 🌟 Extensão da interface Request para incluir `user`
 declare global {
   namespace Express {
     interface Request {
