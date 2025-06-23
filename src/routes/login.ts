@@ -28,7 +28,7 @@ const loginValidation = [
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  max: 1000, //default 5 for stress-test use 1000
   handler: (req: Request, res: Response, next: NextFunction, options: any) => {
     return res.status(options.statusCode).json({
       status: options.statusCode,

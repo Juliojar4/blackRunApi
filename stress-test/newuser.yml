@@ -1,0 +1,30 @@
+config:
+  target: 'http://127.0.0.1:3000/api'
+  phases:
+    - duration: 60
+      arrivalRate: 2
+  processor: "./processor.js"  # Usa o código JS externo
+
+scenarios:
+  - flow:
+      - function: "generateUniqueEmail"
+      - post:
+          url: "/newuser"
+          json:
+            first_name: "teste"
+            email: "{{ email }}"
+            last_name: "Silva"
+            password: "L12345678p@"
+            address: "Rua das Flores, 123"
+            house_number: "123"
+            neighborhood: "Centro"
+            postal_code: "18212614"
+            city: "São Paulo"
+            state: "SP"
+            country: "Brasil"
+            phone: "11999999999"
+            emergency_contact_phone: "15996373636"
+            emergency_contact_name: "Maria Silva"
+            birth_date: "2002-11-10"
+            gender: "M"
+            marketing_opt_in: true
