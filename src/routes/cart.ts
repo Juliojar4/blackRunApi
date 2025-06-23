@@ -35,8 +35,11 @@ const sanitizeOrderData = [
 
 // Função de simulação de pagamento (substitua com lógica real)
 async function processPayment(cartHash: string): Promise<boolean> {
-  // Simulação para ambiente de teste: pagamento sempre aprovado
-  return true;
+  // Aqui você pode colocar a lógica para verificar o pagamento real.
+  // No exemplo, vamos simular que o pagamento é sempre aprovado:
+  
+  // Simulação: Se o cartHash terminar com '0', o pagamento falha
+  return cartHash.endsWith('1') ? false : true;  // Retorna `false` se terminar com '0', `true` caso contrário
 }
 
 // Função para atualizar o estoque após remoção de um carrinho
@@ -470,11 +473,9 @@ router.post('/checkout/', checkAuth, sanitizeOrderData, async (req: Request, res
     );
 
     if (!cartResult.length) {
-      console.error(`[CHECKOUT ERROR] Carrinho não encontrado - User: ${userId}, CartHash: ${cartHash}`);
       throw createError(404, 'Carrinho não encontrado.');
     }
     if (!cartResult[0].status) {
-      console.error(`[CHECKOUT ERROR] Carrinho inativo - CartID: ${cartResult[0].id}, Status: ${cartResult[0].status}`);
       throw createError(400, 'Carrinho não está ativo.');
     }
 
@@ -486,14 +487,12 @@ router.post('/checkout/', checkAuth, sanitizeOrderData, async (req: Request, res
         [userId, contactId]
       );
       if (!contactResult.length) {
-        console.error(`[CHECKOUT ERROR] Contato não encontrado - User: ${userId}, ContactID: ${contactId}`);
         throw createError(400, 'Contato não encontrado ou não pertence ao usuário.');
       }
       contact = contactResult[0];
     } else {
       const userResult = await queryAsync('SELECT * FROM users WHERE id = ?', [userId]);
       if (!userResult.length) {
-        console.error(`[CHECKOUT ERROR] Usuário não encontrado - UserID: ${userId}`);
         throw createError(400, 'Usuário não encontrado.');
       }
       contact = userResult[0];
@@ -512,14 +511,12 @@ router.post('/checkout/', checkAuth, sanitizeOrderData, async (req: Request, res
     if (!contact.emergency_contact_phone) missingFields.push('celular contato emergência');
 
     if (missingFields.length > 0) {
-      console.error(`[CHECKOUT ERROR] Campos obrigatórios faltando - User: ${userId}, Campos: ${missingFields.join(', ')}`);
       throw createError(400, `Os seguintes campos são obrigatórios para criar o pedido: ${missingFields.join(', ')}`);
     }
 
     // Processa o pagamento
     const paymentApproved = await processPayment(cartHash);
     if (!paymentApproved) {
-      console.error(`[CHECKOUT ERROR] Pagamento não aprovado - CartHash: ${cartHash}`);
       return res.status(400).json({ message: 'Pagamento não aprovado. Tente novamente.' });
     }
 
@@ -528,7 +525,6 @@ router.post('/checkout/', checkAuth, sanitizeOrderData, async (req: Request, res
 
     const cartDetails = await queryAsync('SELECT * FROM carts WHERE cart_hash = ?', [cartHash]);
     if (!cartDetails.length) {
-      console.error(`[CHECKOUT ERROR] Carrinho não encontrado após pagamento - CartHash: ${cartHash}`);
       throw createError(404, 'Carrinho não encontrado para criar o pedido.');
     }
 
@@ -548,7 +544,7 @@ router.post('/checkout/', checkAuth, sanitizeOrderData, async (req: Request, res
       try {
         discountsApplied = JSON.parse(discounts_applied);
       } catch (e) {
-        console.error(`[CHECKOUT WARNING] Erro ao converter discounts_applied - CartID: ${cart.id}`, e);
+        console.error("Erro ao converter discounts_applied para JSON:", e);
       }
     }
 
@@ -558,7 +554,6 @@ router.post('/checkout/', checkAuth, sanitizeOrderData, async (req: Request, res
       for (const addonId of JSON.parse(addon_ids)) {
         const addonResult = await queryAsync('SELECT * FROM addons WHERE id = ?', [addonId]);
         if (!addonResult.length) {
-          console.error(`[CHECKOUT ERROR] Addon inválido - AddonID: ${addonId}, CartID: ${cart.id}`);
           throw createError(400, `Addon ${addonId} inválido.`);
         }
         const addon = addonResult[0];
@@ -600,8 +595,6 @@ router.post('/checkout/', checkAuth, sanitizeOrderData, async (req: Request, res
       ]
     );
 
-    console.log(`[CHECKOUT SUCCESS] Pedido criado - OrderID: ${orderInsertResult.insertId}, UserID: ${userId}, CartID: ${cart.id}`);
-
     // Nota de sistema
     await queryAsync(
       'INSERT INTO order_notes (order_id, description, type) VALUES (?, ?, ?)',
@@ -641,13 +634,10 @@ router.post('/checkout/', checkAuth, sanitizeOrderData, async (req: Request, res
     });
 
   } catch (err) {
-    console.error('[CHECKOUT ERROR] Erro no processo de checkout:', {
-      body: req.body,
-      user: (req as any).user
-    });
     next(err);
   }
 });
+
 
 
 export default router;

@@ -1,5 +1,5 @@
 config:
-  target: 'http://apiblackrun.us-accuweb.cloud:3000/api'
+  target: 'http://node18018-apiblackrun.us-accuweb.cloud:3000/api'
   phases:
     - duration: 300
       arrivalRate: 2
@@ -49,8 +49,8 @@ scenarios:
             eventId: 1
             variationId: 1
             quantity: 1
-            addonIds: [23, 24]
-            coupon: "teste1"
+            addonIds: [1, 2]
+            # coupon: "teste1"
           capture:
             - json: "$.cartHash"
               as: "cartHash"

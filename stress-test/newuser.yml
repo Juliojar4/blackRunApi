@@ -1,18 +1,21 @@
 config:
-  target: 'http://127.0.0.1:3000/api'
+  target: 'http://node18018-apiblackrun.us-accuweb.cloud:3000/api'
   phases:
-    - duration: 60
-      arrivalRate: 2
-  processor: "./processor.js"  # Usa o código JS externo
+    - duration: 300
+      arrivalRate: 1
+  processor: "./processor.js"
 
 scenarios:
   - flow:
       - function: "generateUniqueEmail"
+      - function: "generateValidCPF"
+
       - post:
           url: "/newuser"
           json:
             first_name: "teste"
             email: "{{ email }}"
+            cpf: "{{ cpf }}"
             last_name: "Silva"
             password: "L12345678p@"
             address: "Rua das Flores, 123"

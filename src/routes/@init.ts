@@ -49,6 +49,9 @@ import uploadRoute from './upload';
 
 import cepsRoute from './ceps';
 
+import reportsRoute from './reports';
+
+
 import teamsRoute from './teams';
 
 import refreshTokenRoute from './refreshToken';
@@ -105,6 +108,9 @@ router.use('/', deleteNotesRoute);
 router.use('/', uploadRoute);
 
 router.use('/', cepsRoute);
+
+router.use('/', reportsRoute);
+
 
 router.use('/', teamsRoute);
 
