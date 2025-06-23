@@ -1,0 +1,19 @@
+config:
+  target: 'http://127.0.0.1:3000/api'  # A URL da sua API
+  phases:
+    - duration: 60  # A duração do teste é 60 segundos (1 minuto)
+      arrivalRate: 50  # A taxa inicial de 50 requisições por segundo
+      rampTo: 100  # A carga aumentará para 100 requisições por segundo durante o período de 1 minuto
+
+scenarios:
+  - flow:
+      - post:
+          url: "/neworder"
+          headers:
+            Authorization: "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwibmFtZSI6Ikx1aXMiLCJyb2xlIjoiZXZlbnRzX293bmVyIiwidHlwZSI6IndlYl9sb2dpbiIsImlhdCI6MTc0NTU4Nzc1MywiZXhwIjoxNzUzMzYzNzUzfQ.5A_y3UNGRLi4jKUfSj4utfqkdm7ryz3LIZKQZjc8BsI"  # Adicionando o "Bearer" antes do token (formato usual)
+          json:
+            eventId: 1  # Exemplo de valor de eventId
+            variationId: 1  # Exemplo de valor de variationId
+            addonIds: [1, 2]  # IDs de addons a serem incluídos
+            contactId: "24"
+

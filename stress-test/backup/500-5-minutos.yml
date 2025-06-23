@@ -1,0 +1,17 @@
+config:
+  target: 'http://127.0.0.1:3000/api'
+  phases:
+    - duration: 300        # 5 minutos = 300 segundos
+      arrivalRate: 2       # 2 usuários (requisições) por segundo ≈ 600 usuários no total
+
+scenarios:
+  - flow:
+      - post:
+          url: "/neworder"
+          headers:
+            Authorization: "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwibmFtZSI6Ikx1aXMiLCJyb2xlIjoiZXZlbnRzX293bmVyIiwidHlwZSI6IndlYl9sb2dpbiIsImlhdCI6MTc0NTU4Nzc1MywiZXhwIjoxNzUzMzYzNzUzfQ.5A_y3UNGRLi4jKUfSj4utfqkdm7ryz3LIZKQZjc8BsI"
+          json:
+            eventId: 1
+            variationId: 1
+            addonIds: [1, 2]
+            contactId: "24"
