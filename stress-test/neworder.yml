@@ -1,0 +1,51 @@
+config:
+  target: 'http://node18018-apiblackrun.us-accuweb.cloud:3000/api'
+  phases:
+    - duration: 60
+      arrivalRate: 1
+  processor: "./processor.js"
+
+scenarios:
+  - flow:
+      - function: "generateUniqueEmail"
+      - function: "generateValidCPF"
+
+      - post:
+          url: "/newuser"
+          json:
+            first_name: "teste"
+            email: "{{ email }}"
+            cpf: "{{ cpf }}"
+            last_name: "Silva"
+            password: "L12345678p@"
+            address: "Rua das Flores, 123"
+            house_number: "123"
+            neighborhood: "Centro"
+            postal_code: "18212614"
+            city: "São Paulo"
+            state: "SP"
+            country: "Brasil"
+            phone: "11999999999"
+            emergency_contact_phone: "15996373636"
+            emergency_contact_name: "Maria Silva"
+            birth_date: "2002-11-10"
+            gender: "M"
+            marketing_opt_in: true
+
+      - post:
+          url: "/login"
+          json:
+            email: "{{ email }}"
+            password: "L12345678p@"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+
+      # - post:
+      #     url: "/neworder"
+      #     headers:
+      #       Authorization: "Bearer {{ authToken }}"
+      #     json:
+      #       eventId: 1
+      #       variationId: 1
+      #       addonIds: [1, 2]
