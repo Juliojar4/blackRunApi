@@ -1,7 +1,7 @@
 import express, { Request, Response, NextFunction } from 'express';
 import db from '../database/db';
 import { checkAuth } from '../middlewares/checkAuth';
-import { Parser } from 'json2csv';
+import { json2csv } from 'json-2-csv';
 import createError from 'http-errors';
 
 const router = express.Router();
@@ -33,38 +33,38 @@ interface OrderRow {
 
 // Rota para exportar pedidos confirmados em CSV
 router.get('/export-orders', 
-//   checkAuth, 
+  // checkAuth, // comentei para testar se estava baixando o csv no navegador
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { eventId, variationId, all } = req.query;
       const userId = req.user?.id;
-      
-    //   // Verificar se o usuário tem acesso
-    //   if (!userId) {
-    //     throw createError(403, 'Usuário não autenticado');
-    //   }
 
-    //   // Verificar se é admin ou dono do evento
-    //   if (req.user?.role !== 'admin') {
-    //     if (!eventId) {
-    //       throw createError(400, 'ID do evento é obrigatório para verificação de permissão');
-    //     }
+      // // Verificar se o usuário tem acesso
+      // if (!userId) {
+      //   throw createError(403, 'Usuário não autenticado');
+      // }
 
-    //     // Verificar se é dono do evento
-    //     const [eventRows]: any = await db.promise().query(
-    //       'SELECT owner_event FROM events WHERE id = ?',
-    //       [eventId]
-    //     );
+      // // Verificar se é admin ou dono do evento
+      // if (req.user?.role !== 'admin') {
+      //   if (!eventId) {
+      //     throw createError(400, 'ID do evento é obrigatório para verificação de permissão');
+      //   }
 
-    //     if (eventRows.length === 0) {
-    //       throw createError(404, 'Evento não encontrado');
-    //     }
+      //   // Verificar se é dono do evento
+      //   const [eventRows]: any = await db.promise().query(
+      //     'SELECT owner_event FROM events WHERE id = ?',
+      //     [eventId]
+      //   );
 
-    //     const event = eventRows[0];
-    //     if (event.owner_event !== userId) {
-    //       throw createError(403, 'Acesso negado. Você não é administrador nem dono deste evento');
-    //     }
-    //   }
+      //   if (eventRows.length === 0) {
+      //     throw createError(404, 'Evento não encontrado');
+      //   }
+
+      //   const event = eventRows[0];
+      //   if (event.owner_event !== userId) {
+      //     throw createError(403, 'Acesso negado. Você não é administrador nem dono deste evento');
+      //   }
+      // }
 
       let query = `
         SELECT 
@@ -130,7 +130,7 @@ router.get('/export-orders',
       const csvData = orders.map(order => ({
         'ID Pedido': order.order_id,
         'ID Cliente': order.user_id,
-        'ID Contato': order.contact_id || '',
+        'ID Contato': order.contact_id ?? '',
         'ID Evento': order.event_id,
         'ID Variação': order.variation_id,
         'Data Criação Pedido': order.order_created_at ? new Date(order.order_created_at).toLocaleDateString('pt-BR') : '',
@@ -139,50 +139,63 @@ router.get('/export-orders',
         'Valor Total': order.total_value,
         'Desconto': order.discount,
         'Valor Final': order.final_value,
-        'Nome da Equipe': order.team_name || '',
-        'Nome': order.first_name || '',
-        'Sobrenome': order.last_name || '',
-        'CPF': order.cpf || '',
+        'Nome da Equipe': order.team_name ?? '',
+        'Nome': order.first_name ?? '',
+        'Sobrenome': order.last_name ?? '',
+        'CPF': order.cpf ?? '',
         'Data Nascimento': order.birth_date ? new Date(order.birth_date).toLocaleDateString('pt-BR') : '',
-        'Sexo': order.gender || '',
-        'Telefone': order.phone || '',
-        'Email': order.email || '',
-        'Contato Emergência': order.emergency_contact_name || '',
-        'Telefone Contato Emergência': order.emergency_contact_phone || ''
+        'Sexo': order.gender ?? '',
+        'Telefone': order.phone ?? '',
+        'Email': order.email ?? '',
+        'Contato Emergência': order.emergency_contact_name ?? '',
+        'Telefone Contato Emergência': order.emergency_contact_phone ?? ''
       }));
 
-      // Configurar campos para o CSV
-      const fields = [
-        'ID Pedido',
-        'ID Cliente',
-        'ID Contato',
-        'ID Evento',
-        'ID Variação',
-        'Data Criação Pedido',
-        'Status do Pedido',
-        'Valor Parcial',
-        'Valor Total',
-        'Desconto',
-        'Valor Final',
-        'Nome da Equipe',
-        'Nome',
-        'Sobrenome',
-        'CPF',
-        'Data Nascimento',
-        'Sexo',
-        'Telefone',
-        'Email',
-        'Contato Emergência',
-        'Telefone Contato Emergência'
-      ];
+      const csvOptions = {
+        fields: [
+          { field: 'ID Pedido', title: 'ID Pedido' },
+          { field: 'ID Cliente', title: 'ID Cliente' },
+          { field: 'ID Contato', title: 'ID Contato' },
+          { field: 'ID Evento', title: 'ID Evento' },
+          { field: 'ID Variação', title: 'ID Variação' },
+          { field: 'Data Criação Pedido', title: 'Data Criação Pedido' },
+          { field: 'Status do Pedido', title: 'Status do Pedido' },
+          { field: 'Valor Parcial', title: 'Valor Parcial' },
+          { field: 'Valor Total', title: 'Valor Total' },
+          { field: 'Desconto', title: 'Desconto' },
+          { field: 'Valor Final', title: 'Valor Final' },
+          { field: 'Nome da Equipe', title: 'Nome da Equipe' },
+          { field: 'Nome', title: 'Nome' },
+          { field: 'Sobrenome', title: 'Sobrenome' },
+          { field: 'CPF', title: 'CPF' },
+          { field: 'Data Nascimento', title: 'Data Nascimento' },
+          { field: 'Sexo', title: 'Sexo' },
+          { field: 'Telefone', title: 'Telefone' },
+          { field: 'Email', title: 'Email' },
+          { field: 'Contato Emergência', title: 'Contato Emergência' },
+          { field: 'Telefone Contato Emergência', title: 'Telefone Contato Emergência' }
+        ],
+        delimiter: {
+          field: ',', // Delimitador de campos
+          wrap: '"', // Envolve valores em aspas
+          eol: '\n' // Fim de linha
+        },
+        emptyFieldValue: '', // Substitui null/undefined por string vazia
+        excelBOM: true, // Adiciona BOM para compatibilidade com Excel
+        preventCsvInjection: true, // Previne injeção de CSV
+        useLocaleFormat: true, // Usa formato local para valores (ex.: datas)
+        prependHeader: true, // Inclui cabeçalho no CSV
+        trimFieldValues: false, // Não remove espaços dos valores
+        trimHeaderFields: false // Não remove espaços dos cabeçalhos
+      };
 
-      const json2csvParser = new Parser({ fields });
-      const csv = json2csvParser.parse(csvData);
+      // Converter JSON para CSV
+      const csv = await json2csv(csvData, csvOptions);
 
       // Configurar cabeçalhos para download
-      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename=pedidos_confirmados.csv');
-      
+
       // Enviar o CSV
       res.status(200).send(csv);
 
