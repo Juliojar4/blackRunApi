@@ -192,12 +192,19 @@ router.get('/export-orders',
       // Converter JSON para CSV
       const csv = await json2csv(csvData, csvOptions);
 
+      const now = new Date();
+
+      const pad = (n: number) => n.toString().padStart(2, '0');
+      
+      const filename = `pedidos-${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}-${pad(now.getHours())}-${pad(now.getMinutes())}.csv`;
+      
       // Configurar cabeçalhos para download
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', 'attachment; filename=pedidos_confirmados.csv');
-
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      
       // Enviar o CSV
       res.status(200).send(csv);
+      
 
     } catch (err) {
       next(err);
