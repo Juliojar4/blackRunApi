@@ -31,37 +31,11 @@ router.get('/export-orders',
   // checkAuth, // comentei para testar se estava baixando o csv no navegador
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { eventId, variationId } = req.query;
+      const { eventId, variationId, onlyPending } = req.query;
       const userId = req.user?.id;
 
-      // // Verificar se o usuário tem acesso
-      // if (!userId) {
-      //   throw createError(403, 'Usuário não autenticado');
-      // }
-
-      // // Verificar se é admin ou dono do evento
-      // if (req.user?.role !== 'admin') {
-      //   if (!eventId) {
-      //     throw createError(400, 'ID do evento é obrigatório');
-      //   }
-
-      //   const [eventRows]: any = await db.promise().query(
-      //     'SELECT owner_event FROM events WHERE id = ?',
-      //     [eventId]
-      //   );
-
-      //   if (eventRows.length === 0) {
-      //     throw createError(404, 'Evento não encontrado');
-      //   }
-
-      //   const event = eventRows[0];
-      //   if (event.owner_event !== userId) {
-      //     throw createError(403, 'Acesso negado. Você não é administrador nem dono deste evento');
-      //   }
-      // }
-
       if (!eventId) {
-        throw createError(400, 'ID do evento é obrigatório');
+        throw createError(400, "ID do evento é obrigatório");
       }
 
       let query = `
@@ -84,13 +58,20 @@ router.get('/export-orders',
           om.emergency_contact_phone
         FROM orders o
         LEFT JOIN order_meta om ON o.id = om.order_id
-        WHERE o.status = 'paid' AND o.event_id = ?
+        WHERE o.event_id = ?
       `;
 
       const params: (string | number)[] = [eventId as string];
 
+      // Filtrar por status 'on-hold' se onlyPending for true
+      if (onlyPending === "true") {
+        query += " AND o.status = 'on-hold'";
+      } else {
+        query += " AND o.status = 'paid'";
+      }
+
       if (variationId) {
-        query += ' AND o.variation_id = ?';
+        query += " AND o.variation_id = ?";
         params.push(variationId as string);
       }
 
