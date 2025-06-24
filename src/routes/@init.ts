@@ -38,6 +38,7 @@ import ordersRoute from './orders';
 import orderRoute from './order';
 
 import cartsRoute from './carts';
+import checkoutManualRoute from './checkoutManual';
 
 import newOrder from './newOrder';
 import editOrderRoute from './editOrder';
@@ -49,7 +50,7 @@ import uploadRoute from './upload';
 
 import cepsRoute from './ceps';
 
-import exportCsvRoute from './exportcsv';
+import exportCsvRoute from './exportCsv';
 
 
 import teamsRoute from './teams';
@@ -95,6 +96,8 @@ router.use('/', editCouponRoute);
 router.use('/', deleteCouponRoute);
 
 router.use('/', cartsRoute);
+router.use('/', checkoutManualRoute);
+
 
 router.use('/', newOrder);
 router.use('/', editOrderRoute);

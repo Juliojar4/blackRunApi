@@ -1,9 +1,10 @@
+  # target: 'http://node18018-apiblackrun.us-accuweb.cloud:3000/api'
 config:
-  target: 'http://node18018-apiblackrun.us-accuweb.cloud:3000/api'
+  target: 'http://127.0.0.1:3000/api'
   phases:
     - duration: 10
       arrivalRate: 1
-  processor: "./processor.js"
+  processor: "./js/processor.js"
 
 scenarios:
   - flow:
@@ -46,10 +47,10 @@ scenarios:
           headers:
             Authorization: "Bearer {{ authToken }}"
           json:
-            eventId: 35
-            variationId: 69
+            eventId: 1
+            variationId: 1
             quantity: 1
-            addonIds: [137, 138]
+            addonIds: [23, 24]
           capture:
             - json: "$.cartHash"
               as: "cartHash"
