@@ -27,15 +27,42 @@ interface OrderRow {
 }
 
 // Rota para exportar pedidos confirmados em CSV
-router.get('/export-orders', 
-  // checkAuth, // comentei para testar se estava baixando o csv no navegador
+router.get(
+  '/export-orders',
+  checkAuth, // Reativado o middleware de autenticação
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { eventId, variationId, onlyPending } = req.query;
       const userId = req.user?.id;
+      const userRole = req.user?.role;
+
+      // Verificar se o usuário está autenticado
+      if (!userId) {
+        throw createError(403, 'Usuário não autenticado');
+      }
 
       if (!eventId) {
-        throw createError(400, "ID do evento é obrigatório");
+        throw createError(400, 'ID do evento é obrigatório');
+      }
+
+      // Verificar se o usuário é admin ou dono do evento
+      if (userRole !== 'admin') {
+        const [eventRows]: any = await db.promise().query(
+          'SELECT owner_event FROM events WHERE id = ?',
+          [eventId]
+        );
+
+        if (eventRows.length === 0) {
+          throw createError(404, 'Evento não encontrado');
+        }
+
+        const event = eventRows[0];
+        if (event.owner_event !== userId) {
+          throw createError(
+            403,
+            'Acesso negado. Você não é administrador nem dono deste evento'
+          );
+        }
       }
 
       let query = `
@@ -64,14 +91,14 @@ router.get('/export-orders',
       const params: (string | number)[] = [eventId as string];
 
       // Filtrar por status 'on-hold' se onlyPending for true
-      if (onlyPending === "true") {
+      if (onlyPending === 'true') {
         query += " AND o.status = 'on-hold'";
       } else {
         query += " AND o.status = 'paid'";
       }
 
       if (variationId) {
-        query += " AND o.variation_id = ?";
+        query += ' AND o.variation_id = ?';
         params.push(variationId as string);
       }
 
@@ -88,27 +115,45 @@ router.get('/export-orders',
       const orders = await executeQuery();
 
       if (orders.length === 0) {
-        throw createError(404, 'Nenhum pedido encontrado com os critérios especificados.');
+        throw createError(
+          404,
+          onlyPending === 'true'
+            ? 'Nenhum pedido pendente encontrado com os critérios especificados.'
+            : 'Nenhum pedido confirmado encontrado com os critérios especificados.'
+        );
       }
 
       // Mapear os dados para o formato desejado
-      const csvData = orders.map(order => ({
+      const csvData = orders.map((order) => ({
         'ID Pedido': order.order_id,
         'ID Cliente': order.user_id,
-        'Data Criação Pedido': order.order_created_at ? new Date(order.order_created_at).toLocaleDateString('pt-BR') : '',
-        'Status do Pedido': order.order_status === 'on-hold' ? 'Pendente' : order.order_status === 'paid' ? 'Pago' : order.order_status === 'cancelled' ? 'Cancelado' : order.order_status === 'refund' ? 'Reembolsado' : order.order_status,
-        'Desconto': order.discount,
+        'Data Criação Pedido': order.order_created_at
+          ? new Date(order.order_created_at).toLocaleDateString('pt-BR')
+          : '',
+        'Status do Pedido':
+          order.order_status === 'on-hold'
+            ? 'Pendente'
+            : order.order_status === 'paid'
+            ? 'Pago'
+            : order.order_status === 'cancelled'
+            ? 'Cancelado'
+            : order.order_status === 'refund'
+            ? 'Reembolsado'
+            : order.order_status,
+        Desconto: order.discount,
         'Valor Pago': order.final_value,
         'Nome da Equipe': order.team_name ?? '',
-        'Nome': order.first_name ?? '',
-        'Sobrenome': order.last_name ?? '',
-        'CPF': order.cpf ? `\u200E${order.cpf.padStart(11, '0')}` : '',
-        'Data Nascimento': order.birth_date ? new Date(order.birth_date).toLocaleDateString('pt-BR') : '',
-        'Sexo': order.gender === 'M' ? 'Masculino' : order.gender === 'F' ? 'Feminino' : '',
-        'Telefone': order.phone ?? '',
-        'Email': order.email ?? '',
+        Nome: order.first_name ?? '',
+        Sobrenome: order.last_name ?? '',
+        CPF: order.cpf ? `\u200E${order.cpf.padStart(11, '0')}` : '',
+        'Data Nascimento': order.birth_date
+          ? new Date(order.birth_date).toLocaleDateString('pt-BR')
+          : '',
+        Sexo: order.gender === 'M' ? 'Masculino' : order.gender === 'F' ? 'Feminino' : '',
+        Telefone: order.phone ?? '',
+        Email: order.email ?? '',
         'Contato Emergência': order.emergency_contact_name ?? '',
-        'Telefone Contato Emergência': order.emergency_contact_phone ?? ''
+        'Telefone Contato Emergência': order.emergency_contact_phone ?? '',
       }));
 
       const csvOptions = {
@@ -128,20 +173,20 @@ router.get('/export-orders',
           { field: 'Telefone', title: 'Telefone' },
           { field: 'Email', title: 'Email' },
           { field: 'Contato Emergência', title: 'Contato Emergência' },
-          { field: 'Telefone Contato Emergência', title: 'Telefone Contato Emergência' }
+          { field: 'Telefone Contato Emergência', title: 'Telefone Contato Emergência' },
         ],
         delimiter: {
-          field: ',', // Delimitador de campos
-          wrap: '"', // Envolve valores em aspas
-          eol: '\n' // Fim de linha
+          field: ',',
+          wrap: '"',
+          eol: '\n',
         },
-        emptyFieldValue: '', // Substitui null/undefined por string vazia
-        excelBOM: true, // Adiciona BOM para compatibilidade com Excel
-        preventCsvInjection: true, // Previne injeção de CSV
-        useLocaleFormat: true, // Usa formato local para valores (ex.: datas)
-        prependHeader: true, // Inclui cabeçalho no CSV
-        trimFieldValues: false, // Não remove espaços dos valores
-        trimHeaderFields: false // Não remove espaços dos cabeçalhos
+        emptyFieldValue: '',
+        excelBOM: true,
+        preventCsvInjection: true,
+        useLocaleFormat: true,
+        prependHeader: true,
+        trimFieldValues: false,
+        trimHeaderFields: false,
       };
 
       // Converter JSON para CSV
@@ -149,15 +194,16 @@ router.get('/export-orders',
 
       const now = new Date();
       const pad = (n: number) => n.toString().padStart(2, '0');
-      const filename = `pedidos-${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}-${pad(now.getHours())}-${pad(now.getMinutes())}.csv`;
-      
+      const filename = `pedidos-${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}-${pad(
+        now.getHours()
+      )}-${pad(now.getMinutes())}${onlyPending === 'true' ? '-pendentes' : ''}.csv`;
+
       // Configurar cabeçalhos para download
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      
+
       // Enviar o CSV
       res.status(200).send(csv);
-
     } catch (err) {
       next(err);
     }
