@@ -31,7 +31,7 @@ router.get('/export-orders',
   // checkAuth, // comentei para testar se estava baixando o csv no navegador
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { eventId, variationId, all } = req.query;
+      const { eventId, variationId } = req.query;
       const userId = req.user?.id;
 
       // // Verificar se o usuário tem acesso
@@ -42,10 +42,9 @@ router.get('/export-orders',
       // // Verificar se é admin ou dono do evento
       // if (req.user?.role !== 'admin') {
       //   if (!eventId) {
-      //     throw createError(400, 'ID do evento é obrigatório para verificação de permissão');
+      //     throw createError(400, 'ID do evento é obrigatório');
       //   }
 
-      //   // Verificar se é dono do evento
       //   const [eventRows]: any = await db.promise().query(
       //     'SELECT owner_event FROM events WHERE id = ?',
       //     [eventId]
@@ -60,6 +59,10 @@ router.get('/export-orders',
       //     throw createError(403, 'Acesso negado. Você não é administrador nem dono deste evento');
       //   }
       // }
+
+      if (!eventId) {
+        throw createError(400, 'ID do evento é obrigatório');
+      }
 
       let query = `
         SELECT 
@@ -81,23 +84,14 @@ router.get('/export-orders',
           om.emergency_contact_phone
         FROM orders o
         LEFT JOIN order_meta om ON o.id = om.order_id
-        WHERE o.status = 'paid'
+        WHERE o.status = 'paid' AND o.event_id = ?
       `;
 
-      const params: (string | number)[] = [];
+      const params: (string | number)[] = [eventId as string];
 
-      if (!all) {
-        if (!eventId) {
-          throw createError(400, 'ID do evento é obrigatório quando "all" não está definido.');
-        }
-        
-        query += ' AND o.event_id = ?';
-        params.push(eventId as string);
-
-        if (variationId) {
-          query += ' AND o.variation_id = ?';
-          params.push(variationId as string);
-        }
+      if (variationId) {
+        query += ' AND o.variation_id = ?';
+        params.push(variationId as string);
       }
 
       // Função auxiliar para executar a query com tipagem correta
@@ -173,9 +167,7 @@ router.get('/export-orders',
       const csv = await json2csv(csvData, csvOptions);
 
       const now = new Date();
-
       const pad = (n: number) => n.toString().padStart(2, '0');
-      
       const filename = `pedidos-${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}-${pad(now.getHours())}-${pad(now.getMinutes())}.csv`;
       
       // Configurar cabeçalhos para download
@@ -184,7 +176,6 @@ router.get('/export-orders',
       
       // Enviar o CSV
       res.status(200).send(csv);
-      
 
     } catch (err) {
       next(err);
