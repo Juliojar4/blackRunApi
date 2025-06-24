@@ -169,6 +169,8 @@ CREATE TABLE orders (
   final_value DECIMAL(10, 2) NOT NULL,
   team_name VARCHAR(255),
   discounts_applied JSON,
+  stock_reverted BOOLEAN DEFAULT FALSE,
+  reservation_expiry DATETIME,
   FOREIGN KEY (user_id) REFERENCES users(id),
   FOREIGN KEY (event_id) REFERENCES events(id),
   FOREIGN KEY (variation_id) REFERENCES variations(id)
@@ -236,12 +238,10 @@ CREATE TABLE carts (
   partial_value DECIMAL(10, 2) NOT NULL,
   total_value DECIMAL(10, 2) NOT NULL,
   final_value DECIMAL(10, 2) NOT NULL,
-  discounts_applied JSON,
+  discounts_applied JSON
 
-  FOREIGN KEY (user_id) REFERENCES users(id),
-  FOREIGN KEY (event_id) REFERENCES events(id),
-  FOREIGN KEY (variation_id) REFERENCES variations(id)
 );
+
 
 
 CREATE TABLE ceps (
