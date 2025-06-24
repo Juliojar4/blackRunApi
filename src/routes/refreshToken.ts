@@ -7,32 +7,32 @@ const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'blackrunteste';
 
 router.post('/refreshtoken', async (req, res, next) => {
-  console.log('🔄 [API] Rota /refreshtoken chamada');
+  console.log('Rota /refreshtoken chamada');
 
   try {
     const token = req.cookies.token || req.headers['authorization']?.split(' ')[1];
-    console.log('📦 Token recebido:', token);
+    console.log('Token recebido:', token);
 
     if (!token) {
-      console.log('❌ Token não fornecido');
+      console.log('Token não fornecido');
       return next(createError(401, 'Token não fornecido'));
     }
 
     let decoded: any;
     try {
       decoded = jwt.verify(token, JWT_SECRET) as any;
-      console.log('✅ Token decodificado:', decoded);
+      console.log('Token decodificado:', decoded);
     } catch (err) {
       if (err instanceof jwt.TokenExpiredError) {
-        console.log('⚠️ Token expirado');
+        console.log('Token expirado');
         return next(createError(401, 'Sessão expirada'));
       }
-      console.log('❌ Token inválido');
+      console.log('Token inválido');
       return next(createError(403, 'Token inválido'));
     }
 
     if (!['web_login', 'mobile_login'].includes(decoded.type)) {
-      console.log('⚠️ Tipo de token inválido:', decoded.type);
+      console.log('Tipo de token inválido:', decoded.type);
       return next(createError(403, 'Tipo de token inválido'));
     }
 
@@ -42,12 +42,12 @@ router.post('/refreshtoken', async (req, res, next) => {
       .query('SELECT id, first_name, last_name, role FROM users WHERE id = ?', [decoded.id]);
 
     if (!rows.length) {
-      console.log('❌ Usuário não encontrado no banco');
+      console.log('Usuário não encontrado no banco');
       return next(createError(404, 'Usuário não encontrado'));
     }
 
     const user = rows[0];
-    console.log('🔍 Usuário encontrado no banco:', user);
+    console.log('Usuário encontrado no banco:', user);
 
     // Calcula tempo de expiração — mantém se veio do token ou seta 90 dias
     const expiresIn = decoded.exp && decoded.iat
@@ -66,7 +66,7 @@ router.post('/refreshtoken', async (req, res, next) => {
       { expiresIn }
     );
 
-    console.log('🔑 Novo token gerado:', newToken);
+    console.log('Novo token gerado:', newToken);
 
     // Se for web, atualiza o cookie
     if (decoded.type === 'web_login') {
@@ -76,7 +76,7 @@ router.post('/refreshtoken', async (req, res, next) => {
         sameSite: 'strict',
         maxAge: expiresIn * 1000, // converte para ms
       });
-      console.log('🍪 Cookie de token atualizado');
+      console.log('Cookie de token atualizado');
     }
 
     // Retorna dados
@@ -91,7 +91,7 @@ router.post('/refreshtoken', async (req, res, next) => {
       },
     });
   } catch (error) {
-    console.error('❌ Erro interno no refresh token:', error);
+    console.error('Erro interno no refresh token:', error);
     return next(createError(500, 'Erro interno no refresh token'));
   }
 });

@@ -60,7 +60,7 @@ router.get(
         if (event.owner_event !== userId) {
           throw createError(
             403,
-            'Acesso negado. Você não é administrador nem dono deste evento'
+            'Usuario Sem Permissão. '
           );
         }
       }

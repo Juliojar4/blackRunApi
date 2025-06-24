@@ -3,7 +3,7 @@ config:
   phases:
     - duration: 300
       arrivalRate: 1.5
-  processor: "./processor.js"
+  processor: "./js/processor.js"
 
 scenarios:
   - flow:
