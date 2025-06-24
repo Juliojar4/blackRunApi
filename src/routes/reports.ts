@@ -145,7 +145,7 @@ router.get(
         'Nome da Equipe': order.team_name ?? '',
         Nome: order.first_name ?? '',
         Sobrenome: order.last_name ?? '',
-        CPF: order.cpf ? `\u200E${order.cpf.padStart(11, '0')}` : '',
+        CPF: order.cpf ? `\u200B${order.cpf.padStart(11, '0')}` : '',
         'Data Nascimento': order.birth_date
           ? new Date(order.birth_date).toLocaleDateString('pt-BR')
           : '',
