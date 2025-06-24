@@ -1,8 +1,8 @@
 config:
   target: 'http://node18018-apiblackrun.us-accuweb.cloud:3000/api'
   phases:
-    - duration: 300
-      arrivalRate: 2
+    - duration: 10
+      arrivalRate: 1
   processor: "./processor.js"
 
 scenarios:
@@ -42,7 +42,7 @@ scenarios:
               as: "authToken"
 
       - post:
-          url: "/newcart"
+          url: "/cart"  # Alterado de /newcart para /cart
           headers:
             Authorization: "Bearer {{ authToken }}"
           json:
@@ -50,7 +50,6 @@ scenarios:
             variationId: 1
             quantity: 1
             addonIds: [1, 2]
-            # coupon: "teste1"
           capture:
             - json: "$.cartHash"
               as: "cartHash"
@@ -59,5 +58,3 @@ scenarios:
           url: "/checkout"
           headers:
             Authorization: "Bearer {{ authToken }}"
-          json:
-            cartHash: "{{ cartHash }}"
