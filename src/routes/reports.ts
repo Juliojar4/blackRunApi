@@ -10,13 +10,8 @@ const router = express.Router();
 interface OrderRow {
   order_id: number;
   user_id: number;
-  contact_id: number | null;
-  event_id: number;
-  variation_id: number;
   order_created_at: Date;
   order_status: string;
-  partial_value: number;
-  total_value: number;
   discount: number;
   final_value: number;
   team_name: string | null;
@@ -70,13 +65,8 @@ router.get('/export-orders',
         SELECT 
           o.id AS order_id,
           o.user_id,
-          o.contact_id,
-          o.event_id,
-          o.variation_id,
           o.created_at AS order_created_at,
           o.status AS order_status,
-          o.partial_value,
-          o.total_value,
           o.discount,
           o.final_value,
           o.team_name,
@@ -130,21 +120,16 @@ router.get('/export-orders',
       const csvData = orders.map(order => ({
         'ID Pedido': order.order_id,
         'ID Cliente': order.user_id,
-        'ID Contato': order.contact_id ?? '',
-        'ID Evento': order.event_id,
-        'ID Variação': order.variation_id,
         'Data Criação Pedido': order.order_created_at ? new Date(order.order_created_at).toLocaleDateString('pt-BR') : '',
-        'Status do Pedido': order.order_status,
-        'Valor Parcial': order.partial_value,
-        'Valor Total': order.total_value,
+        'Status do Pedido': order.order_status === 'on-hold' ? 'Pendente' : order.order_status === 'paid' ? 'Pago' : order.order_status === 'cancelled' ? 'Cancelado' : order.order_status === 'refund' ? 'Reembolsado' : order.order_status,
         'Desconto': order.discount,
-        'Valor Final': order.final_value,
+        'Valor Pago': order.final_value,
         'Nome da Equipe': order.team_name ?? '',
         'Nome': order.first_name ?? '',
         'Sobrenome': order.last_name ?? '',
         'CPF': order.cpf ?? '',
         'Data Nascimento': order.birth_date ? new Date(order.birth_date).toLocaleDateString('pt-BR') : '',
-        'Sexo': order.gender ?? '',
+        'Sexo': order.gender === 'M' ? 'Masculino' : order.gender === 'F' ? 'Feminino' : '',
         'Telefone': order.phone ?? '',
         'Email': order.email ?? '',
         'Contato Emergência': order.emergency_contact_name ?? '',
@@ -155,15 +140,10 @@ router.get('/export-orders',
         fields: [
           { field: 'ID Pedido', title: 'ID Pedido' },
           { field: 'ID Cliente', title: 'ID Cliente' },
-          { field: 'ID Contato', title: 'ID Contato' },
-          { field: 'ID Evento', title: 'ID Evento' },
-          { field: 'ID Variação', title: 'ID Variação' },
           { field: 'Data Criação Pedido', title: 'Data Criação Pedido' },
           { field: 'Status do Pedido', title: 'Status do Pedido' },
-          { field: 'Valor Parcial', title: 'Valor Parcial' },
-          { field: 'Valor Total', title: 'Valor Total' },
           { field: 'Desconto', title: 'Desconto' },
-          { field: 'Valor Final', title: 'Valor Final' },
+          { field: 'Valor Pago', title: 'Valor Pago' },
           { field: 'Nome da Equipe', title: 'Nome da Equipe' },
           { field: 'Nome', title: 'Nome' },
           { field: 'Sobrenome', title: 'Sobrenome' },
@@ -192,12 +172,19 @@ router.get('/export-orders',
       // Converter JSON para CSV
       const csv = await json2csv(csvData, csvOptions);
 
+      const now = new Date();
+
+      const pad = (n: number) => n.toString().padStart(2, '0');
+      
+      const filename = `pedidos-${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}-${pad(now.getHours())}-${pad(now.getMinutes())}.csv`;
+      
       // Configurar cabeçalhos para download
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', 'attachment; filename=pedidos_confirmados.csv');
-
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      
       // Enviar o CSV
       res.status(200).send(csv);
+      
 
     } catch (err) {
       next(err);

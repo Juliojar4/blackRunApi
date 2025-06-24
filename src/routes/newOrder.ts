@@ -276,38 +276,7 @@ router.post('/neworder', checkAuth, sanitizeOrderData, async (req: Request, res:
     // Reduzir quantidade de addons
     for (const addonId of validAddons) {
       await queryAsync('UPDATE addons SET quantity_available = quantity_available - 1 WHERE id = ?', [addonId]);
-    }
-
-    //comentei para usarmos um script js com cron do linux para a cada 1 minuto voltar o estoque dos pedidos que nao foram pagos em 15 minutos desde que foi feito o pedido
-    // // Agendar reversão do estoque caso o pedido não seja pago
-    // setTimeout(async () => {
-    //   const orderResult = await queryAsync('SELECT status, variation_id, addons FROM orders WHERE id = ?', [insertResult.insertId]);
-
-    //   if (orderResult.length > 0) {
-    //     const order = orderResult[0];
-
-    //     if (order.status === 'on-hold') {
-    //       const variationId = order.variation_id;
-    //       const addons = JSON.parse(order.addons);
-
-    //       console.log(`Voltando estoque do pedido ID: ${insertResult.insertId}. O pedido está "on-hold", revertendo o estoque...`);
-
-    //       await queryAsync('UPDATE variations SET tickets_available = tickets_available + 1 WHERE id = ?', [variationId]);
-
-    //       for (const addonId of addons) {
-    //         await queryAsync('UPDATE addons SET quantity_available = quantity_available + 1 WHERE id = ?', [addonId]);
-    //       }
-
-    //       console.log(`Estoque de variação e addons revertido para o pedido ID: ${insertResult.insertId}`);
-    //     } else if (order.status === 'paid') {
-    //       console.log(`Pedido ID: ${insertResult.insertId} foi pago. Não é necessário voltar o estoque.`);
-    //     } else if (order.status === 'cancelled') {
-    //       console.log(`Pedido ID: ${insertResult.insertId} está cancelado. Estoque já deve ter sido revertido anteriormente ou não precisa de ação.`);
-    //     } else {
-    //       console.warn(`Pedido ID: ${insertResult.insertId} está com status desconhecido: ${order.status}`);
-    //     }
-    //   }
-    // }, reservationExpiry.getTime() - Date.now());    
+    } 
 
     res.status(201).json({
       message: 'Inscrição realizada com sucesso!',
