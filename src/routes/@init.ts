@@ -49,7 +49,7 @@ import uploadRoute from './upload';
 
 import cepsRoute from './ceps';
 
-import reportsRoute from './reports';
+import exportCsvRoute from './exportcsv';
 
 
 import teamsRoute from './teams';
@@ -109,7 +109,7 @@ router.use('/', uploadRoute);
 
 router.use('/', cepsRoute);
 
-router.use('/', reportsRoute);
+router.use('/', exportCsvRoute);
 
 
 router.use('/', teamsRoute);
