@@ -46,10 +46,10 @@ scenarios:
           headers:
             Authorization: "Bearer {{ authToken }}"
           json:
-            eventId: 1
-            variationId: 1
+            eventId: 35
+            variationId: 69
             quantity: 1
-            addonIds: [1, 2]
+            addonIds: [137, 138]
           capture:
             - json: "$.cartHash"
               as: "cartHash"
