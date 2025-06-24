@@ -11,7 +11,7 @@ export async function checkAuth(req: Request, res: Response, next: NextFunction)
 
   let token: string | undefined;
 
-  // 🔍 Prioriza token do cabeçalho Authorization
+  // Prioriza token do cabeçalho Authorization
   if (authHeader?.startsWith('Bearer ')) {
     token = authHeader.split(' ')[1];
   } else if (cookieToken) {
@@ -19,7 +19,7 @@ export async function checkAuth(req: Request, res: Response, next: NextFunction)
   }
 
   if (!token) {
-    console.warn('🚫 [Auth] Token não fornecido');
+    console.warn('[Auth] Token não fornecido');
     return next(createError(401, 'Usuário não autenticado'));
   }
 
@@ -34,11 +34,11 @@ export async function checkAuth(req: Request, res: Response, next: NextFunction)
     };
 
     if (!['web_login', 'mobile_login'].includes(decoded.type)) {
-      console.warn('⚠️ [Auth] Tipo de token inválido');
+      console.warn('[Auth] Tipo de token inválido');
       return next(createError(403, 'Tipo de token inválido'));
     }
 
-    // 🔍 Busca usuário no banco para garantir dados atualizados
+    // Busca usuário no banco para garantir dados atualizados
     const [rows]: any[] = await db
       .promise()
       .query('SELECT id, first_name, last_name, role FROM users WHERE id = ?', [decoded.id]);
