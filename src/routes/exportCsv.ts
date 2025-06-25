@@ -147,7 +147,7 @@ router.get(
         'Data Nascimento': order.birth_date
           ? new Date(order.birth_date).toLocaleDateString('pt-BR')
           : '',
-        Sexo: order.gender === 'M' ? 'Masculino' : order.gender === 'F' ? 'Feminino' : '',
+        Sexo: order.gender ?? '',
         Telefone: order.phone ?? '',
         Email: order.email ?? '',
         'Contato Emergência': order.emergency_contact_name ?? '',
