@@ -32,7 +32,7 @@ router.get(
   checkAuth, // Reativado o middleware de autenticação
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { eventId, variationId, onlyPending } = req.query;
+      const { eventId, variationId, all } = req.query;
       const userId = req.user?.id;
       const userRole = req.user?.role;
 
@@ -90,10 +90,8 @@ router.get(
 
       const params: (string | number)[] = [eventId as string];
 
-      // Filtrar por status 'on-hold' se onlyPending for true
-      if (onlyPending === 'true') {
-        query += " AND o.status = 'on-hold'";
-      } else {
+      // Nova lógica simplificada
+      if (all !== 'true') {
         query += " AND o.status = 'paid'";
       }
 
@@ -117,9 +115,9 @@ router.get(
       if (orders.length === 0) {
         throw createError(
           404,
-          onlyPending === 'true'
-            ? 'Nenhum pedido pendente encontrado com os critérios especificados.'
-            : 'Nenhum pedido confirmado encontrado com os critérios especificados.'
+          all === 'true' 
+            ? 'Nenhum pedido encontrado com os critérios especificados.'
+            : 'Nenhum pedido pago encontrado com os critérios especificados.'
         );
       }
 
@@ -194,9 +192,9 @@ router.get(
 
       const now = new Date();
       const pad = (n: number) => n.toString().padStart(2, '0');
-      const filename = `pedidos-${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}-${pad(
+      const filename = `Pedidos-${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}-${pad(
         now.getHours()
-      )}-${pad(now.getMinutes())}${onlyPending === 'true' ? '-pendentes' : ''}.csv`;
+      )}-${pad(now.getMinutes())}${all === 'true' ? '-todos' : ''}.csv`;
 
       // Configurar cabeçalhos para download
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
