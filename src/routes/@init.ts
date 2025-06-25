@@ -51,6 +51,9 @@ import uploadRoute from './upload';
 import cepsRoute from './ceps';
 
 import exportCsvRoute from './exportCsv';
+
+
+import checkInRoute from './checkIn';
 import importCsvRoute from './importCsv';
 import deleteCheckInRoute from './deleteCheckIn';
 import updateCheckInRoute from './updateCheckIn';
@@ -115,6 +118,9 @@ router.use('/', uploadRoute);
 router.use('/', cepsRoute);
 
 router.use('/', exportCsvRoute);
+
+
+router.use('/', checkInRoute);
 router.use('/', importCsvRoute);
 router.use('/', deleteCheckInRoute);
 router.use('/', updateCheckInRoute);
