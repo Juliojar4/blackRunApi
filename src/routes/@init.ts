@@ -51,7 +51,9 @@ import uploadRoute from './upload';
 import cepsRoute from './ceps';
 
 import exportCsvRoute from './exportCsv';
-
+import importCsvRoute from './importCsv';
+import deleteCheckInRoute from './deleteCheckIn';
+import updateCheckInRoute from './updateCheckIn';
 
 import teamsRoute from './teams';
 
@@ -113,11 +115,16 @@ router.use('/', uploadRoute);
 router.use('/', cepsRoute);
 
 router.use('/', exportCsvRoute);
+router.use('/', importCsvRoute);
+router.use('/', deleteCheckInRoute);
+router.use('/', updateCheckInRoute);
 
 
 router.use('/', teamsRoute);
 
 router.use('/', refreshTokenRoute );
+
+
 
 
 

@@ -268,6 +268,49 @@ CREATE TABLE teams (
   FOREIGN KEY (owner_id) REFERENCES users(id)
 );
 
+-- Tabela principal de check-ins
+CREATE TABLE event_checkins (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  event_id INT NOT NULL,
+  created_by INT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  gifts_quantity INT NULL,
+  FOREIGN KEY (event_id) REFERENCES events(id),
+  FOREIGN KEY (created_by) REFERENCES users(id),
+  UNIQUE KEY unique_event_checkin (event_id)
+);
+
+-- Tabela de registros de check-in
+CREATE TABLE event_checkin_records (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  checkin_id INT NOT NULL,
+  event_id INT NOT NULL,
+  order_id INT NOT NULL,
+  user_id INT NOT NULL,
+  order_created_at DATE,
+  order_status VARCHAR(20),
+  discount DECIMAL(10,2),
+  final_value DECIMAL(10,2),
+  checked_in BOOLEAN DEFAULT FALSE,
+  has_gift BOOLEAN DEFAULT FALSE,
+  first_name VARCHAR(100),
+  last_name VARCHAR(100),
+  cpf VARCHAR(14),
+  birth_date DATE,
+  gender VARCHAR(20),
+  phone VARCHAR(20),
+  email VARCHAR(100),
+  emergency_contact_name VARCHAR(100),
+  emergency_contact_phone VARCHAR(20),
+  team_name VARCHAR(255),
+  checked_at TIMESTAMP NULL,
+  FOREIGN KEY (checkin_id) REFERENCES event_checkins(id),
+  FOREIGN KEY (event_id) REFERENCES events(id),
+  FOREIGN KEY (order_id) REFERENCES orders(id),
+  FOREIGN KEY (user_id) REFERENCES users(id),
+  UNIQUE KEY unique_order_checkin (order_id, event_id)
+);
+
 
   stock_reverted BOOLEAN DEFAULT FALSE,
   reservation_expiry DATETIME,
