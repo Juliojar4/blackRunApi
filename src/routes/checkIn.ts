@@ -10,18 +10,19 @@ interface CustomRequest extends Request {
     file?: Express.Multer.File;
   }
   
-router.get(
+  router.get(
     '/checkin',
     checkAuth,
     async (req: CustomRequest, res: Response, next: NextFunction) => {
       try {
         const userId = req.user?.id;
+        const searchTerm = req.query.search as string; // Novo parâmetro de busca
         
         if (!userId) {
           return next(createError(403, 'Usuário não autenticado'));
         }
   
-        const query = `
+        let baseQuery = `
           SELECT 
             ec.id, 
             ec.event_id, 
@@ -35,12 +36,25 @@ router.get(
           FROM event_checkins ec
           JOIN events e ON ec.event_id = e.id
           LEFT JOIN event_checkin_records ecr ON ec.id = ecr.checkin_id
-          WHERE ec.created_by = ? OR e.owner_event = ?
+          WHERE (ec.created_by = ? OR e.owner_event = ?)
+        `;
+  
+        // Adiciona condição de busca se houver termo
+        if (searchTerm) {
+          baseQuery += ` AND (e.title LIKE ? OR e.id LIKE ?)`;
+        }
+  
+        baseQuery += `
           GROUP BY ec.id, ec.event_id, e.title, e.owner_event, ec.created_at, ec.gifts_quantity
           ORDER BY ec.created_at DESC
         `;
   
-        const [checkins]: any = await db.promise().query(query, [userId, userId]);
+        const queryParams = [userId, userId];
+        if (searchTerm) {
+          queryParams.push(`%${searchTerm}%`, `%${searchTerm}%`);
+        }
+  
+        const [checkins]: any = await db.promise().query(baseQuery, queryParams);
   
         res.status(200).json({
           success: true,
