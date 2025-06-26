@@ -61,6 +61,9 @@ router.get(
       try {
         const userId = req.user?.id;
         const checkinId = req.params.checkinId;
+        const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+        const page = Math.max(1, parseInt(req.query.page as string) || 1);
+        const limit = Math.min(Math.max(1, parseInt(req.query.limit as string) || 20), 100); // Igual à primeira rota
   
         if (!userId) {
           return next(createError(403, 'Usuário não autenticado'));
@@ -70,6 +73,7 @@ router.get(
           return next(createError(400, 'ID do check-in é obrigatório'));
         }
   
+        // Verificar acesso ao check-in (mantido igual)
         const [checkinAccess]: any = await db.promise().query(
           `SELECT ec.id 
            FROM event_checkins ec
@@ -82,27 +86,9 @@ router.get(
           return next(createError(403, 'Acesso não autorizado a este check-in'));
         }
   
-        const [checkinInfo]: any = await db.promise().query(
-          `SELECT 
-            ec.id, 
-            ec.event_id, 
-            e.title AS event_name,
-            e.owner_event,
-            ec.created_at,
-            ec.gifts_quantity,
-            ec.created_by
-           FROM event_checkins ec
-           JOIN events e ON ec.event_id = e.id
-           WHERE ec.id = ?`,
-          [checkinId]
-        );
-  
-        if (checkinInfo.length === 0) {
-          return next(createError(404, 'Check-in não encontrado'));
-        }
-  
-        const [checkinRecords]: any = await db.promise().query(
-          `SELECT 
+        // Construir a query base
+        let baseQuery = `
+          SELECT 
             ecr.id,
             ecr.order_id,
             ecr.user_id,
@@ -123,25 +109,58 @@ router.get(
             ecr.emergency_contact_name,
             ecr.emergency_contact_phone,
             ecr.team_name
-           FROM event_checkin_records ecr
-           WHERE ecr.checkin_id = ?
-           ORDER BY ecr.checked_in DESC, ecr.first_name ASC`,
-          [checkinId]
-        );
+          FROM event_checkin_records ecr
+          WHERE ecr.checkin_id = ?
+        `;
+        const queryParams: any[] = [checkinId];
   
-        const stats = {
-          total_participants: checkinRecords.length,
-          checked_in: checkinRecords.filter((r: any) => r.checked_in).length,
-          gifts_distributed: checkinRecords.filter((r: any) => r.has_gift).length,
-          pending_payments: checkinRecords.filter((r: any) => r.order_status === 'on-hold').length
-        };
+        // Filtro de busca (igual ao original)
+        if (search) {
+          baseQuery += `
+            AND (
+              LOWER(ecr.first_name) LIKE ? OR
+              LOWER(ecr.last_name) LIKE ? OR
+              LOWER(ecr.cpf) LIKE ? OR
+              LOWER(CAST(ecr.order_id AS CHAR)) LIKE ? OR
+              LOWER(ecr.email) LIKE ?
+            )
+          `;
+          const searchPattern = `%${search}%`;
+          queryParams.push(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern);
+        }
   
+        // Query de contagem total (igual ao original)
+        const countQuery = `SELECT COUNT(*) as total FROM event_checkin_records ecr WHERE ecr.checkin_id = ?` + 
+          (search ? `
+            AND (
+              LOWER(ecr.first_name) LIKE ? OR
+              LOWER(ecr.last_name) LIKE ? OR
+              LOWER(ecr.cpf) LIKE ? OR
+              LOWER(CAST(ecr.order_id AS CHAR)) LIKE ? OR
+              LOWER(ecr.email) LIKE ?
+            )` : '');
+        
+        const countParams = search ? [checkinId, ...Array(5).fill(`%${search}%`)] : [checkinId];
+        const [countResult]: any = await db.promise().query(countQuery, countParams);
+        const totalRecords = countResult[0].total;
+        const totalPages = Math.ceil(totalRecords / limit);
+  
+        // Query principal com paginação (ajustada para ficar igual à primeira rota)
+        const recordsQuery = baseQuery + ` ORDER BY ecr.order_id ASC LIMIT ? OFFSET ?`;
+        const recordsParams = [...queryParams, limit, (page - 1) * limit];
+  
+        const [checkinRecords]: any = await db.promise().query(recordsQuery, recordsParams);
+  
+        // Estrutura de resposta igual à primeira rota
         res.status(200).json({
-          success: true,
-          data: {
-            info: checkinInfo[0],
-            records: checkinRecords,
-            stats: stats
+          records: checkinRecords, // Mantido como "records" por coerência com o contexto
+          pagination: {
+            currentPage: page,
+            totalPages,
+            totalRecords, // Chamado de "totalEvents" na primeira rota, mas "totalRecords" faz mais sentido aqui
+            limit,
+            hasSearch: !!search,
+            searchTerm: search
           }
         });
       } catch (error) {
@@ -151,5 +170,4 @@ router.get(
     }
   );
   
-
 export default router;
