@@ -17,7 +17,7 @@ router.get(
   checkRole(['admin', 'events_owner']),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const user = (req as any).user as JwtUser;
-    const { type, search, status } = req.query; // Adiciona status
+    const { type, search, status, checkin } = req.query; // Add checkin query parameter
 
     try {
       // Validação e sanitização dos parâmetros
@@ -25,48 +25,62 @@ router.get(
       const limit = Math.min(Math.max(1, parseInt(req.query.limit as string) || 20), 100);
       const offset = (page - 1) * limit;
       const eventType = type === 'future' || type === 'past' ? type : undefined;
-      const eventStatus = status === 'publicado' || status === 'rascunho' ? status : undefined; // Valida status
+      const eventStatus = status === 'publicado' || status === 'rascunho' ? status : undefined;
+      const filterCheckin = checkin === 'true'; // Check if checkin filter is active
 
       // Base da consulta SQL
       let query = `
         SELECT 
-          id, 
-          title, 
-          city, 
-          state, 
-          status
-        FROM events
-        WHERE 1=1
+          e.id, 
+          e.title, 
+          e.city, 
+          e.state, 
+          e.status
+        FROM events e
       `;
-      let countQuery = `SELECT COUNT(*) as total FROM events WHERE 1=1`;
-      
+      let countQuery = `SELECT COUNT(*) as total FROM events e`;
+
+      // Adiciona LEFT JOIN para verificar check-ins
+      if (filterCheckin) {
+        query += ` LEFT JOIN event_checkins ec ON e.id = ec.event_id`;
+        countQuery += ` LEFT JOIN event_checkins ec ON e.id = ec.event_id`;
+      }
+
+      query += ` WHERE 1=1`;
+      countQuery += ` WHERE 1=1`;
+
       const conditions: string[] = [];
       const params: any[] = [];
 
       // Filtro por tipo (future/past)
       if (eventType === 'future') {
-        conditions.push(` AND eventstart_datetime >= NOW()`);
+        conditions.push(` AND e.eventstart_datetime >= NOW()`);
       } else if (eventType === 'past') {
-        conditions.push(` AND eventend_datetime < NOW()`);
+        conditions.push(` AND e.eventend_datetime < NOW()`);
       }
 
       // Filtro por search
       if (search && typeof search === 'string') {
         const searchTerm = `%${search.toLowerCase()}%`;
-        conditions.push(` AND (LOWER(title) LIKE ? OR LOWER(city) LIKE ?)`);
+        conditions.push(` AND (LOWER(e.title) LIKE ? OR LOWER(e.city) LIKE ?)`);
         params.push(searchTerm, searchTerm);
       }
 
       // Filtro por status
       if (eventStatus) {
-        conditions.push(` AND status = ?`);
+        conditions.push(` AND e.status = ?`);
         params.push(eventStatus);
       }
 
       // Filtro por owner
       if (user.role === 'events_owner') {
-        conditions.push(` AND owner_event = ?`);
+        conditions.push(` AND e.owner_event = ?`);
         params.push(user.id);
+      }
+
+      // Filtro por eventos sem check-in
+      if (filterCheckin) {
+        conditions.push(` AND ec.event_id IS NULL`);
       }
 
       // Adiciona condições às queries
@@ -81,7 +95,7 @@ router.get(
       // Adiciona paginação
       query += ` LIMIT ? OFFSET ?`;
       const queryParams = [...params, limit, offset];
-      
+
       // Executa a query principal
       const [rows]: any[] = await db.promise().query(query, queryParams);
 
@@ -93,7 +107,8 @@ router.get(
           totalEvents,
           limit,
           hasSearch: !!search,
-          searchTerm: search?.toString() || ''
+          searchTerm: search?.toString() || '',
+          hasCheckinFilter: filterCheckin
         }
       });
     } catch (error) {
