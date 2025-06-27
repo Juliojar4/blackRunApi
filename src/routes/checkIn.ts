@@ -192,7 +192,9 @@ interface CustomRequest extends Request {
             ecr.checked_in,
             ecr.has_gift,
             ecr.checked_at,
+            ecr.gender,
             ecr.email,
+            birth_date,
             ecr.emergency_contact_name,
             ecr.emergency_contact_phone,
             ecr.team_name
