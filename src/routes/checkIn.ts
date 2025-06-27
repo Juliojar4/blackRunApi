@@ -190,6 +190,7 @@ interface CustomRequest extends Request {
             ecr.discount,
             ecr.final_value,
             ecr.checked_in,
+            ecr.retrieved_by,
             ecr.has_gift,
             ecr.checked_at,
             ecr.gender,

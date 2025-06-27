@@ -292,6 +292,7 @@ CREATE TABLE event_checkin_records (
   discount DECIMAL(10,2),
   final_value DECIMAL(10,2),
   checked_in BOOLEAN DEFAULT FALSE,
+  retrieved_by VARCHAR(100) NULL,
   has_gift BOOLEAN DEFAULT FALSE,
   first_name VARCHAR(100),
   last_name VARCHAR(100),
