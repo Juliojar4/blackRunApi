@@ -16,7 +16,7 @@ interface CheckinUpdateData {
     orderId: number;
     checkedIn?: boolean;
     hasGift?: boolean;
-    retrievedBy?: string; 
+    retrievedBy?: string | null;
   }>;
 }
 
@@ -114,20 +114,8 @@ router.put(
             
             if (record.checkedIn) {
               updateFields.push('checked_at = CURRENT_TIMESTAMP');
-              // Se checkedIn é true e retrievedBy foi fornecido
-              if (record.retrievedBy) {
-                updateFields.push('retrieved_by = ?');
-                updateValues.push(record.retrievedBy);
-              } else {
-                // Se não foi fornecido, usa o nome do próprio usuário
-                const [user]: any = await db.promise().query(
-                  'SELECT first_name, last_name FROM users WHERE id = ?',
-                  [userId]
-                );
-                const userName = `${user[0].first_name} ${user[0].last_name}`;
-                updateFields.push('retrieved_by = ?');
-                updateValues.push(userName);
-              }
+              updateFields.push('retrieved_by = ?');
+              updateValues.push(record.retrievedBy ?? null); // Usa retrievedBy ou null se não fornecido
             } else {
               updateFields.push('checked_at = NULL');
               updateFields.push('retrieved_by = NULL');
@@ -172,7 +160,7 @@ router.put(
         message: 'Check-in atualizado com sucesso',
         data: {
           checkin: updatedCheckin[0],
-          stats: stats[0], // Inclui estatísticas gerais
+          stats: stats[0],
           updatedRecords: checkinRecords || [],
         },
       });
