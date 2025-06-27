@@ -81,19 +81,17 @@ router.put(
 
         // Redistribute gifts if quantity changed
         if (parsedGiftsQty !== checkin[0].gifts_quantity) {
-          // First, reset all gifts to false
           await db.promise().query(
             'UPDATE event_checkin_records SET has_gift = false WHERE checkin_id = ?',
             [parsedCheckinId]
           );
 
-          // Then set gifts for the first N records (including already checked-in participants)
           await db.promise().query(
             `UPDATE event_checkin_records 
              SET has_gift = true 
              WHERE checkin_id = ? 
              ORDER BY 
-               checked_in DESC, -- Prioritize already checked-in participants
+               checked_in DESC,
                id ASC 
              LIMIT ?`,
             [parsedCheckinId, parsedGiftsQty]
@@ -136,14 +134,20 @@ router.put(
         }
       }
 
-      // Get updated check-in data and count of participants with gifts
+      // Get updated check-in data and statistics
       const [updatedCheckin]: any = await db.promise().query(
         'SELECT id, event_id, gifts_quantity FROM event_checkins WHERE id = ?',
         [parsedCheckinId]
       );
 
-      const [giftsCount]: any = await db.promise().query(
-        'SELECT COUNT(*) as count FROM event_checkin_records WHERE checkin_id = ? AND has_gift = true',
+      const [stats]: any = await db.promise().query(
+        `SELECT 
+           COUNT(*) as total_participants,
+           SUM(CASE WHEN checked_in = true THEN 1 ELSE 0 END) as checked_in_count,
+           SUM(CASE WHEN has_gift = true THEN 1 ELSE 0 END) as gifts_distributed,
+           SUM(CASE WHEN order_status != 'paid' THEN 1 ELSE 0 END) as pending_payments
+         FROM event_checkin_records 
+         WHERE checkin_id = ?`,
         [parsedCheckinId]
       );
 
@@ -152,9 +156,9 @@ router.put(
         message: 'Check-in atualizado com sucesso',
         data: {
           checkin: updatedCheckin[0],
-          giftsCount: giftsCount[0].count,
-          updatedRecords: checkinRecords || []
-        }
+          stats: stats[0], // Inclui estatísticas gerais
+          updatedRecords: checkinRecords || [],
+        },
       });
     } catch (err: any) {
       console.error('Erro ao atualizar check-in:', {
@@ -162,7 +166,7 @@ router.put(
         stack: err.stack,
         sqlMessage: err.sqlMessage,
         sqlState: err.sqlState,
-        code: err.code
+        code: err.code,
       });
 
       if (err.status) {
