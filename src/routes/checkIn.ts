@@ -96,6 +96,25 @@ interface CustomRequest extends Request {
           return next(createError(400, 'ID do check-in é obrigatório'));
         }
   
+        // Primeiro, obtenha informações básicas do check-in incluindo o nome do evento
+        const [checkinInfo]: any = await db.promise().query(
+          `SELECT 
+            ec.id,
+            e.title AS event_name,
+            e.id AS event_id
+           FROM event_checkins ec
+           JOIN events e ON ec.event_id = e.id
+           WHERE ec.id = ?`,
+          [checkinId]
+        );
+  
+        if (checkinInfo.length === 0) {
+          return next(createError(404, 'Check-in não encontrado'));
+        }
+  
+        const eventName = checkinInfo[0].event_name;
+        const eventId = checkinInfo[0].event_id;
+  
         // Verificação otimizada para admin
         if (userRole !== 'admin') {
           const [checkinAccess]: any = await db.promise().query(
@@ -186,26 +205,32 @@ interface CustomRequest extends Request {
         const recordsParams = [...queryParams, limit, (page - 1) * limit];
         const [checkinRecords]: any = await db.promise().query(recordsQuery, recordsParams);
   
-        res.status(200).json({
-          success: true,
-          data: {
-            records: checkinRecords,
-            stats: statsResult[0],
-            pagination: {
-              currentPage: page,
-              totalPages,
-              totalRecords,
-              limit,
-              hasSearch: !!search,
-              searchTerm: search,
-            },
+      // No final, quando você enviar a resposta, inclua o eventName
+      res.status(200).json({
+        success: true,
+        data: {
+          event: {
+            id: eventId,
+            name: eventName
           },
-        });
-      } catch (error) {
-        console.error('Erro ao obter detalhes do check-in:', error);
-        return next(createError(500, 'Erro interno ao obter detalhes do check-in'));
-      }
+          records: checkinRecords,
+          stats: statsResult[0],
+          pagination: {
+            currentPage: page,
+            totalPages,
+            totalRecords,
+            limit,
+            hasSearch: !!search,
+            searchTerm: search,
+          },
+        },
+      });
+
+    } catch (error) {
+      console.error('Erro ao obter detalhes do check-in:', error);
+      return next(createError(500, 'Erro interno ao obter detalhes do check-in'));
     }
-  );
+  }
+);
   
 export default router;
