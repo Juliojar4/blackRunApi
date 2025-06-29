@@ -1,117 +1,130 @@
 # 🧾 API Blackrun – NodeJS
 
-Este projeto é uma api moderno de vendas feito com **nodejs**, focado em performance, escalabilidade e organização. Ele utiliza uma arquitetura de pastas baseada em **domínios (features)**, seguindo as melhores práticas de desenvolvimento backend.
+Este projeto é uma API moderna de vendas feita com **Node.js** e **TypeScript**, focada em performance, escalabilidade e organização. Utiliza arquitetura baseada em domínios (features) e segue as melhores práticas de desenvolvimento backend.
 
-## 🚀 Tecnologias
+## 🚀 Tecnologias Utilizadas
 
-- [Nodejs](https://nodejs.org/en/)
-- [Typescript](https://www.typescriptlang.org/)
-- [Maria DB](https://mariadb.org/)
-- [Http Errors](https://www.npmjs.com/package/http-errors/)
-- [Express Validator](https://express-validator.github.io/docs/)
-
+- [Node.js](https://nodejs.org/en/): Ambiente de execução JavaScript.
+- [TypeScript](https://www.typescriptlang.org/): Superset do JavaScript com tipagem estática.
+- [MariaDB](https://mariadb.org/): Banco de dados relacional.
+- [Http Errors](https://www.npmjs.com/package/http-errors/): Tratamento de erros HTTP.
+- [Express Validator](https://express-validator.github.io/docs/): Validação de dados nas rotas.
 
 ---
 
-## 📁 Estrutura de Pastas
+## 📁 Estrutura de Pastas e Arquivos
 
 ```bash
 src/
-├── types/                      # Pasta configuração typesScript
-│   └── express-session.d.ts/   # Sessão de login da api
-├── database/                   # Banco de dados
-│   └── database.db/            # arquivo para criar banco de dados maria db
-│   └── db.sql/                 # banco de dados em arquivo nao usamos isso e so para teste
-│   └── db.ts/                  # Configuracao de banco de dados mysql ou maria DB
-├── helpers/                    # Helpers
-│   └── cpfHelper.ts/           # Ajuda a validar se o cpf pode ser valido
-│   └── dateUtils.ts/           # Formata datas
-│   └── exemplo Cron.txt/       # Exemplo de configuração para retornar o estoque dos pedidos nao pagos
-│   └── phoneHelper.ts/         # Ajuda validar se o numero pode ser valido
-│   └── revertStock.js/         # Reverte o estoque de pedidos nao pagos em 15 minutos
-│   └── sanitizeText.ts/        # Ajuda validar se o numero celular pode ser valido
-├── middlewares                 # Pasta de controle de autenticacao nivel de acesso e tratativa de erros
-│   ├── checkAuth.ts/           # Checar autenticacao
-│   ├── checkRole.ts/           # Checar nivel de acesso
-│   ├── errorHandler.ts/        # Tratativa de erros
-├── routes/                     # Pasta de rotas separada em arquivos
-│   ├── @init.ts/               # Arquivo base das rotas importamos todas as rotas para esse arquivo
-│   ├── addEventResult.ts/      # Rota de adicionar os resultados dos eventos
-│   ├── ads.ts/                 # Rota que retorna os anuncios de 1 evento
-│   ├── contact.ts/       # Rota gera link para whatsapp com campos prenchidos
-│   ├── deleteContact.ts/       # Rota de apagar contato
-│   ├── deleteCoupon.ts/       # Rota de apagar cupom
-│   ├── deleteEvent.ts/       # Rota de apagar evento
-│   ├── deleteNotes.ts/         # Rota de apagar notas sobre pedido
-│   ├── deleteOrder.ts/         # Rota de apagar Pedido
-│   ├── deleteUser.ts/         # Rota de apagar conta
-│   ├── editContact.ts/           # Rota usuario editar seus contatos
-│   ├── editCoupon.ts/           # Rota editar cupons de desconto
-│   ├── editOrder.ts/           # Rota de editar order
-│   ├── editUser.ts/           # Rota de editar usuario
-│   ├── event.ts/             # Rota que dados de 1 evento retorna 1 evento mais detalhadamente
-│   ├── events.ts/            # Rota que retorna todos mais sem detalhes
-│   ├── eventsAddons.ts/         # Rota de adicionais que o usuario pode comprar 
-│   ├── eventsEdit.ts/         # Rota de editar evento
-│   ├── eventsFuture.ts/      # Rota que retorna todos os eventos futuros
-│   ├── eventsPast.ts/        # Rota que retorna todos os eventos passados
-│   ├── eventsTags.ts/        # Rota de editar tags do evento
-│   ├── eventsVariations.ts/   # Rota de editar variacao do evento
-│   ├── login.ts/              # Rota de login
-│   ├── logout.ts/             # Rota de logout
-│   ├── myContacts.ts/           # Rota get de contatos do usuario e 1 contato especifico do usuario
-│   ├── newContact.ts/           # Rota do usuario criar contatos
-│   ├── newCoupon.ts/       # Rota de criar cupom
-│   ├── newEvent.ts/           # Rota de criar evento
-│   ├── newOrder.ts/            # Rota de novo pedido sempre sao criados com status on_hold
-│   ├── newUser.ts/            # Rota de novo usuario
-│   ├── order.ts/              # Rota retorna 1 unica rota mas de forma completa com todos os dados
-│   ├── orders.ts/              # Rota retorna todas as orders mas de forma simples sem todos os dados
-│   ├── resetPassword.ts/       # Rota de recuperar senha
-│   ├── roleUser.ts/           # Rota de mudar permissoes usuario
-│   ├── search.ts/            # Rota de busca
-│   ├── sponsors.ts/            # Rota que retorna os patrocinadores de 1 evento
-│   ├── teams.ts/               # Rota de times
-│   ├── userInformations.ts/    # Rota que retorna os dados de um usuario
-├── types/                      # Pasta configuracao tipos
-│   ├── express-session.d.ts/   # para configurar sessao
-├── tsconfig.json/              # Configuracao do TypeScript
-├── server.ts/                  # API da Aplicação
-├── db.sql/                     # Banco de Dados da Aplicação Rode Ele No Maria DB Para Criar o Banco de Dados
-├── Insomnia_2025-04-07.yaml/   # Arquivo para importar testes da api que foram feitos no insominia
-
+├── database/                   # Gerenciamento do banco de dados
+│   ├── database.db             # Arquivo do banco de dados MariaDB (exemplo)
+│   ├── db.sql                  # Script SQL para criar as tabelas do banco
+│   └── db.ts                   # Configuração de conexão com o banco (MySQL/MariaDB)
+├── helpers/                    # Funções utilitárias e scripts auxiliares
+│   ├── cpfHelper.ts            # Validação de CPF
+│   ├── dateUtils.ts            # Utilidades para formatação de datas
+│   ├── exemplo Cron.txt        # Exemplo de configuração de cron para reverter estoque
+│   ├── phoneHelper.ts          # Validação de número de telefone
+│   ├── revertStock.js          # Script para reverter estoque de pedidos não pagos
+│   └── sanitizeText.ts         # Sanitização e validação de textos
+├── middlewares/                # Middlewares de autenticação, autorização e erros
+│   ├── checkAuth.ts            # Verifica autenticação do usuário
+│   ├── checkRole.ts            # Verifica nível de acesso do usuário
+│   └── errorHandler.ts         # Tratamento global de erros
+├── routes/                     # Rotas da API separadas por funcionalidade
+│   ├── @init.ts                # Importa e inicializa todas as rotas
+│   ├── addEventResult.ts       # Adiciona resultados de eventos
+│   ├── ads.ts                  # Retorna anúncios de um evento
+│   ├── contact.ts              # Gera link para WhatsApp com campos preenchidos
+│   ├── deleteContact.ts        # Apaga contato
+│   ├── deleteCoupon.ts         # Apaga cupom
+│   ├── deleteEvent.ts          # Apaga evento
+│   ├── deleteNotes.ts          # Apaga notas sobre pedido
+│   ├── deleteOrder.ts          # Apaga pedido
+│   ├── deleteUser.ts           # Apaga conta de usuário
+│   ├── editContact.ts          # Edita contatos do usuário
+│   ├── editCoupon.ts           # Edita cupons de desconto
+│   ├── editEvent.ts            # Edita evento
+│   ├── editOrder.ts            # Edita pedido
+│   ├── editUser.ts             # Edita usuário
+│   ├── event.ts                # Retorna dados detalhados de um evento
+│   ├── events.ts               # Retorna todos os eventos (resumido)
+│   ├── eventsAddons.ts         # Gerencia adicionais de eventos
+│   ├── eventsEdit.ts           # Edita evento (admin)
+│   ├── eventsFuture.ts         # Retorna eventos futuros
+│   ├── eventsPast.ts           # Retorna eventos passados
+│   ├── eventsTags.ts           # Edita tags do evento
+│   ├── eventsVariations.ts     # Edita variações do evento
+│   ├── exportCsv.ts            # Exporta dados em formato CSV
+│   ├── importCsv.ts            # Importa dados a partir de um arquivo CSV
+│   ├── login.ts                # Login de usuário
+│   ├── logout.ts               # Logout de usuário
+│   ├── myContacts.ts           # Retorna contatos do usuário
+│   ├── newContact.ts           # Cria novo contato
+│   ├── newCoupon.ts            # Cria novo cupom
+│   ├── newEvent.ts             # Cria novo evento
+│   ├── newOrder.ts             # Cria novo pedido (status on_hold)
+│   ├── newUser.ts              # Cria novo usuário
+│   ├── order.ts                # Retorna detalhes completos de um pedido
+│   ├── orders.ts               # Retorna todos os pedidos (resumido)
+│   ├── resetPassword.ts        # Recuperação de senha
+│   ├── roleUser.ts             # Altera permissões de usuário
+│   ├── search.ts               # Busca geral
+│   ├── sponsors.ts             # Retorna patrocinadores de um evento
+│   ├── teams.ts                # Gerencia times
+│   └── userInformations.ts     # Retorna dados de um usuário
+├── types/                      # Tipos TypeScript e definições globais
+│   └── express-session.d.ts    # Tipagem para sessão Express
+├── tsconfig.json               # Configuração do TypeScript
+├── server.ts                   # Inicialização da API
+├── db.sql                      # Script SQL para criar o banco de dados
+├── Insomnia_2025-04-07.yaml    # Arquivo de testes da API para importar no Insomnia
 ```
 
-## ⚡️ Instalando Dependências do Projeto
+---
 
-- [Cron]
-Instalar cron de liberar o carrinho automatico a cada 15 minutos
-#reverter estoque a cada 1 minutos
+## ⚡️ Instalação e Configuração
+
+### 1. Instalar Dependências
+
+```bash
+yarn install
+```
+
+### 2. Configurar Banco de Dados
+
+- Execute o arquivo `db.sql` no seu banco MariaDB para criar as tabelas necessárias.
+- Configure o acesso ao banco em `src/database/db.ts` conforme suas credenciais.
+
+### 3. Configurar Cron para Reverter Estoque
+
+- Exemplo de cron para reverter estoque de pedidos não pagos a cada minuto:
+
+```cron
 * * * * * cd /home/luis/Documentos/blackrun/Blackrun-Api/src/helpers && /usr/bin/node revertStock.js
+```
 
-- [DB]
-├── database/                   # Pasta banco de dados
-│   └── db.sql/                 # banco de dados
+### 4. Iniciar o Projeto
 
-Executar db.sql no seu banco de dados para criar o banco de dados
+```bash
+yarn start
+```
 
-- [Yarn]
+---
 
-Para iniciar o Projeto local:
-    yarn install
-    yarn start
+## 🛠️ Extensões Recomendadas para Desenvolvimento
 
+- ESLint
+- Prettier ESLint
 
+---
 
-Extensões necessárias:
-    ESLint
-    Prettier ESLint
+## 🌐 Exemplo de Configuração Nginx (Frontend)
 
-
+```nginx
 location / {
     root   /var/www/webroot/ROOT;
     index  index.html index.htm;
-    
     try_files $uri $uri/ /index.html;
 
     location ~ \.php$ {
@@ -126,3 +139,4 @@ location / {
         fastcgi_param PATH_INFO $fastcgi_script_name;
     }
 }
+```
