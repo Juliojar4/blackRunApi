@@ -2,7 +2,7 @@
 config:
   target: 'http://127.0.0.1:3000/api'
   phases:
-    - duration: 10
+    - duration: 60
       arrivalRate: 1
   processor: "./js/processor.js"
 
@@ -10,14 +10,15 @@ scenarios:
   - flow:
       - function: "generateUniqueEmail"
       - function: "generateValidCPF"
+      - function: "generateRandomName"
 
       - post:
           url: "/newuser"
           json:
-            first_name: "teste"
+            first_name: "{{ first_name }}"
+            last_name: "{{ last_name }}"
             email: "{{ email }}"
             cpf: "{{ cpf }}"
-            last_name: "Silva"
             password: "L12345678p@"
             address: "Rua das Flores, 123"
             house_number: "123"
@@ -43,14 +44,14 @@ scenarios:
               as: "authToken"
 
       - post:
-          url: "/cart"  # Alterado de /newcart para /cart
+          url: "/cart"
           headers:
             Authorization: "Bearer {{ authToken }}"
           json:
             eventId: 1
             variationId: 1
             quantity: 1
-            addonIds: [23, 24]
+            addonIds: [1, 2]
           capture:
             - json: "$.cartHash"
               as: "cartHash"
