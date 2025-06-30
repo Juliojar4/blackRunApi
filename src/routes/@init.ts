@@ -54,7 +54,7 @@ import exportCsvRoute from './exportCsv';
 import checkInRoute from './checkIn';
 import importCsvRoute from './importCsv';
 import deleteCheckInRoute from './deleteCheckIn';
-import updateCheckInRoute from './updateCheckIn';
+import editCheckInRoute from './editCheckIn';
 
 import teamsRoute from './teams';
 
@@ -118,21 +118,10 @@ router.use('/', exportCsvRoute);
 router.use('/', checkInRoute);
 router.use('/', importCsvRoute);
 router.use('/', deleteCheckInRoute);
-router.use('/', updateCheckInRoute);
+router.use('/', editCheckInRoute);
 
 router.use('/', teamsRoute);
 
 router.use('/', refreshTokenRoute);
 
-// Buscar todos os eventos retorna tudo sem filtro
-// router.get("/eventos", (req: Request, res: Response) => {
-//     db.query("SELECT * FROM events", (err: QueryError | null, rows: any[]) => {
-//         if (err) return res.status(500).json({ error: "Erro ao buscar eventos" });
-
-//         const total = rows.length;
-//         res.json({ events: rows, total });
-//     });
-// });
-
-// Exporta o router para que possa ser importado em outros arquivos
 export default router;
