@@ -29,7 +29,6 @@ import adsRoute from './ads';
 import resetpasswordRoute from './resetPassword';
 import userinformationsRoute from './userInformations';
 
-
 import newCouponRoute from './newCoupon';
 import editCouponRoute from './editCoupon';
 import deleteCouponRoute from './deleteCoupon';
@@ -51,7 +50,6 @@ import uploadRoute from './upload';
 import cepsRoute from './ceps';
 
 import exportCsvRoute from './exportCsv';
-
 
 import checkInRoute from './checkIn';
 import importCsvRoute from './importCsv';
@@ -95,14 +93,12 @@ router.use('/', adsRoute);
 router.use('/', resetpasswordRoute);
 router.use('/', userinformationsRoute);
 
-
 router.use('/', newCouponRoute);
 router.use('/', editCouponRoute);
 router.use('/', deleteCouponRoute);
 
 router.use('/', cartsRoute);
 router.use('/', checkoutManualRoute);
-
 
 router.use('/', newOrder);
 router.use('/', editOrderRoute);
@@ -119,22 +115,14 @@ router.use('/', cepsRoute);
 
 router.use('/', exportCsvRoute);
 
-
 router.use('/', checkInRoute);
 router.use('/', importCsvRoute);
 router.use('/', deleteCheckInRoute);
 router.use('/', updateCheckInRoute);
 
-
 router.use('/', teamsRoute);
 
-router.use('/', refreshTokenRoute );
-
-
-
-
-
-
+router.use('/', refreshTokenRoute);
 
 // Buscar todos os eventos retorna tudo sem filtro
 // router.get("/eventos", (req: Request, res: Response) => {
