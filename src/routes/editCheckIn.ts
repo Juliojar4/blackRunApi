@@ -11,11 +11,9 @@ interface CustomRequest extends Request {
 }
 
 interface CheckinUpdateData {
-  giftsQuantity?: number;
   checkinRecords?: Array<{
-    orderId: number;
+    registrationNumber: number;
     checkedIn?: boolean;
-    hasGift?: boolean;
     retrievedBy?: string | null;
   }>;
 }
@@ -26,8 +24,9 @@ router.put(
   async (req: CustomRequest, res: Response, next: NextFunction) => {
     try {
       const { checkinId } = req.params;
-      const { giftsQuantity, checkinRecords } = req.body as CheckinUpdateData;
+      const { checkinRecords } = req.body as CheckinUpdateData;
       const userId = req.user?.id;
+      const userRole = req.user?.role;
 
       // Basic validations
       if (!userId) return next(createError(403, 'Usuário não autenticado'));
@@ -37,73 +36,30 @@ router.put(
       const parsedCheckinId = parseInt(checkinId);
       if (isNaN(parsedCheckinId)) return next(createError(400, 'ID do check-in inválido'));
 
-      // Get check-in information
-      const [checkin]: any = await db.promise().query(
-        'SELECT ec.id, ec.event_id, ec.gifts_quantity, e.owner_event, e.maximum_capacity ' +
-        'FROM event_checkins ec JOIN events e ON ec.event_id = e.id WHERE ec.id = ?',
+      // Get check-in information including event owner
+      const [checkinInfo]: any = await db.promise().query(
+        `SELECT 
+          ec.id,
+          e.owner_event
+         FROM event_checkins ec
+         JOIN events e ON ec.event_id = e.id
+         WHERE ec.id = ?`,
         [parsedCheckinId]
       );
 
-      if (checkin.length === 0) {
+      if (checkinInfo.length === 0) {
         return next(createError(404, 'Check-in não encontrado'));
       }
 
       // Check permissions (admin or event owner)
-      if (req.user?.role !== 'admin' && checkin[0].owner_event !== userId) {
+      if (userRole !== 'admin' && checkinInfo[0].owner_event !== userId) {
         return next(createError(403, 'Sem permissão para atualizar este check-in'));
-      }
-
-      // Validate and process gifts quantity if provided
-      if (giftsQuantity !== undefined) {
-        const parsedGiftsQty = parseInt(giftsQuantity.toString());
-        if (isNaN(parsedGiftsQty) || parsedGiftsQty < 0) {
-          return next(createError(400, 'Quantidade de brindes inválida'));
-        }
-
-        // Validate against event maximum capacity
-        if (checkin[0].maximum_capacity !== null && 
-            parsedGiftsQty > checkin[0].maximum_capacity) {
-          return next(createError(400, `Quantidade de brindes não pode exceder ${checkin[0].maximum_capacity}`));
-        }
-
-        // Get current count of participants with gifts
-        const [currentGifts]: any = await db.promise().query(
-          'SELECT COUNT(*) as count FROM event_checkin_records WHERE checkin_id = ? AND has_gift = true',
-          [parsedCheckinId]
-        );
-
-        const currentGiftsCount = currentGifts[0].count;
-
-        // Update gifts quantity
-        await db.promise().query(
-          'UPDATE event_checkins SET gifts_quantity = ? WHERE id = ?',
-          [parsedGiftsQty, parsedCheckinId]
-        );
-
-        // Redistribute gifts if quantity changed
-        if (parsedGiftsQty !== checkin[0].gifts_quantity) {
-          await db.promise().query(
-            'UPDATE event_checkin_records SET has_gift = false WHERE checkin_id = ?',
-            [parsedCheckinId]
-          );
-
-          await db.promise().query(
-            `UPDATE event_checkin_records 
-             SET has_gift = true 
-             WHERE checkin_id = ? 
-             ORDER BY 
-               checked_in DESC,
-               id ASC 
-             LIMIT ?`,
-            [parsedCheckinId, parsedGiftsQty]
-          );
-        }
       }
 
       // Process individual check-in records if provided
       if (checkinRecords && Array.isArray(checkinRecords)) {
         for (const record of checkinRecords) {
-          if (!record.orderId) continue;
+          if (!record.registrationNumber) continue;
 
           const updateFields: string[] = [];
           const updateValues: any[] = [];
@@ -115,41 +71,29 @@ router.put(
             if (record.checkedIn) {
               updateFields.push('checked_at = CURRENT_TIMESTAMP');
               updateFields.push('retrieved_by = ?');
-              updateValues.push(record.retrievedBy ?? null); // Usa retrievedBy ou null se não fornecido
+              updateValues.push(record.retrievedBy ?? null);
             } else {
               updateFields.push('checked_at = NULL');
               updateFields.push('retrieved_by = NULL');
             }
           }
 
-          if (record.hasGift !== undefined) {
-            updateFields.push('has_gift = ?');
-            updateValues.push(record.hasGift);
-          }
-
           if (updateFields.length > 0) {
             await db.promise().query(
               `UPDATE event_checkin_records 
                SET ${updateFields.join(', ')} 
-               WHERE checkin_id = ? AND order_id = ?`,
-              [...updateValues, parsedCheckinId, record.orderId]
+               WHERE checkin_id = ? AND registration_number = ?`,
+              [...updateValues, parsedCheckinId, record.registrationNumber]
             );
           }
         }
       }
 
-      // Get updated check-in data and statistics
-      const [updatedCheckin]: any = await db.promise().query(
-        'SELECT id, event_id, gifts_quantity FROM event_checkins WHERE id = ?',
-        [parsedCheckinId]
-      );
-
+      // Get updated statistics
       const [stats]: any = await db.promise().query(
         `SELECT 
            COUNT(*) as total_participants,
-           SUM(CASE WHEN checked_in = true THEN 1 ELSE 0 END) as checked_in_count,
-           SUM(CASE WHEN has_gift = true THEN 1 ELSE 0 END) as gifts_distributed,
-           SUM(CASE WHEN order_status != 'paid' THEN 1 ELSE 0 END) as pending_payments
+           SUM(CASE WHEN checked_in = true THEN 1 ELSE 0 END) as checked_in_count
          FROM event_checkin_records 
          WHERE checkin_id = ?`,
         [parsedCheckinId]
@@ -159,7 +103,6 @@ router.put(
         success: true,
         message: 'Check-in atualizado com sucesso',
         data: {
-          checkin: updatedCheckin[0],
           stats: stats[0],
           updatedRecords: checkinRecords || [],
         },
@@ -181,4 +124,5 @@ router.put(
     }
   }
 );
+
 export default router;

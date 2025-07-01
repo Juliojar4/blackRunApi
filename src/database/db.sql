@@ -313,5 +313,42 @@ CREATE TABLE event_checkin_records (
 );
 
 
+-- Tabela principal de check-ins
+CREATE TABLE event_checkins (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  event_id INT NOT NULL,
+  created_by INT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  gifts_quantity INT NULL,
+  FOREIGN KEY (event_id) REFERENCES events(id),
+  FOREIGN KEY (created_by) REFERENCES users(id),
+  UNIQUE KEY unique_event_checkin (event_id)
+);
+
+-- Tabela de registros de check-in final
+CREATE TABLE event_checkin_records (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  checkin_id INT NOT NULL,
+  event_id INT NOT NULL,
+  registration_number INT,       -- NUMERO
+  full_name VARCHAR(255),        -- Nome completo
+  cpf VARCHAR(14),               -- CPF
+  birth_date DATE,               -- Data de nascimento
+  gender VARCHAR(20),            -- Sexo
+  modality VARCHAR(50),          -- Modalidade
+  phone VARCHAR(20),             -- Celular
+  tshirt_size VARCHAR(50),       -- Camisetas (mudei addons para tshirt_size)
+  team_name VARCHAR(255),        -- EQUIPE
+  has_gift BOOLEAN DEFAULT FALSE,-- BRINDE
+  email VARCHAR(100),            -- EMAIL (adicional)
+  extra_data JSON,               -- Campos adicionais que possam surgir no futuro
+  checked_in BOOLEAN DEFAULT FALSE,
+  retrieved_by VARCHAR(100) NULL,
+  checked_at TIMESTAMP NULL,
+  FOREIGN KEY (checkin_id) REFERENCES event_checkins(id),
+  FOREIGN KEY (event_id) REFERENCES events(id)
+);
+
+
   stock_reverted BOOLEAN DEFAULT FALSE,
   reservation_expiry DATETIME,

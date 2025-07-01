@@ -9,7 +9,6 @@ const router = express.Router();
 // Definindo tipos para os resultados da query
 interface OrderRow {
   order_id: number;
-  user_id: number;
   order_created_at: Date;
   order_status: string;
   discount: number;
@@ -71,7 +70,6 @@ router.get(
 let query = `
   SELECT 
     o.id AS order_id,
-    o.user_id,
     o.created_at AS order_created_at,
     o.status AS order_status,
     o.discount,
@@ -190,7 +188,6 @@ const csvItem: any = {
   'CELULAR': order.phone ?? '',
   'CAMISETAS': order.addons_names ?? 'Nenhum',
   'EQUIPE': order.team_name ?? '',
-  'ID DO CLIENTE': order.user_id,
   'DATA CRIAÇÃO PEDIDO': order.order_created_at
     ? new Date(order.order_created_at).toLocaleDateString('pt-BR')
     : '',
