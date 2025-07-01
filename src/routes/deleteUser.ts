@@ -50,7 +50,18 @@ router.delete(
         // Admin pode deletar qualquer um
         // Executar a exclusão
         db.query('DELETE FROM users WHERE id = ?', [id], (err: QueryError | null, result: any) => {
-          if (err) return next(createError(500, 'Erro ao deletar usuário'));
+if (err) {
+  console.error('Erro ao deletar usuário:', err); // Log completo no console
+
+  // Fornece a mensagem de erro detalhada vinda do MySQL
+  return res.status(500).json({
+    errorCode: 500,
+    errorMessage: err.message || 'Erro interno ao deletar usuário',
+    sqlMessage: (err as any).sqlMessage || null,
+    code: err.code || null,
+  });
+}
+
 
           if (result.affectedRows === 0) {
             return next(createError(404, 'Usuário não encontrado ou já deletado'));
