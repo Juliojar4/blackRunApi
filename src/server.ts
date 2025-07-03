@@ -17,12 +17,18 @@ const server = express();
 
 server.use(cookieParser());
 
-server.use(
-  cors({
-    origin: process.env.FRONTEND_URL,
-    credentials: true,
-  })
-);
+// server.use(
+//   cors({
+//     origin: process.env.FRONTEND_URL,
+//     credentials: true,
+//   })
+// );
+
+server.use(cors({
+  origin: true, 
+  credentials: true,
+}));
+
 
 server.use(express.static('public'));
 server.use(express.urlencoded({ extended: true }));
@@ -47,5 +53,5 @@ https.createServer(sslOptions, server).listen(8443, '0.0.0.0', () => {
 // setInterval(() => {
 //   const memoryUsage = process.memoryUsage();
 //   const ramMB = (memoryUsage.rss / 1024 / 1024).toFixed(2);
-//   console.log(`[USO DE RAM]: ${ramMB} MB`);
+//   console.log([USO DE RAM]: ${ramMB} MB);
 // }, 10000);
