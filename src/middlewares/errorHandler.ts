@@ -14,7 +14,7 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
   // Se o erro for uma instância de Error (gerado por http-errors, por exemplo)
   if (err instanceof Error) {
     res.status(statusCode).json({
-      errorCode: statusCode, // Número do erro (código HTTP)
+      errorCode: statusCode, 
       errorMessage: err.message, // Mensagem de erro
     });
   } else {

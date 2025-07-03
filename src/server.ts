@@ -1,8 +1,10 @@
-import express, { Request, Response, NextFunction } from 'express';
-import nunjucks from 'nunjucks';
+import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
+import fs from 'fs';
+import path from 'path';
+import https from 'https';
 
 dotenv.config();
 
@@ -26,18 +28,18 @@ server.use(express.static('public'));
 server.use(express.urlencoded({ extended: true }));
 server.use(express.json());
 
-nunjucks.configure('src/views', {
-  express: server,
-  noCache: true,
-});
-
 server.use('/api', apiRoutes);
-
 server.use(errorHandler);
 
-server.listen(3000, () => {
-  console.log(`JWT_SECRET está usando: ${JWT_SECRET}`);
-  console.log('Servidor rodando em http://127.0.0.1:3000');
+// 🔐 Lê os certificados da pasta ssl/
+const sslOptions = {
+  key: fs.readFileSync(path.resolve(__dirname, 'ssl/private.key')),
+  cert: fs.readFileSync(path.resolve(__dirname, 'ssl/origin.pem')),
+};
+
+// 🚀 Sobe o servidor HTTPS na porta 443
+https.createServer(sslOptions, server).listen(443, () => {
+  console.log(`Servidor rodando em https://api.blackrunning.com.br`);
 });
 
 //codico de exibir a ram que api consome
