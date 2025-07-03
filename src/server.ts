@@ -1,4 +1,7 @@
 import express from 'express';
+import https from 'https';
+import fs from 'fs';
+import path from 'path';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
@@ -13,30 +16,27 @@ import apiRoutes from './routes/@init';
 const server = express();
 
 server.use(cookieParser());
-
 server.use(
   cors({
     origin: process.env.FRONTEND_URL,
     credentials: true,
   })
 );
-
 server.use(express.static('public'));
 server.use(express.urlencoded({ extended: true }));
 server.use(express.json());
-
 server.use('/api', apiRoutes);
-
 server.use(errorHandler);
 
-server.listen(3000, () => {
-  console.log(`JWT_SECRET está usando: ${JWT_SECRET}`);
-  console.log('Servidor rodando em http://127.0.0.1:3000');
-});
 
-//codico de exibir a ram que api consome
-// setInterval(() => {
-//   const memoryUsage = process.memoryUsage();
-//   const ramMB = (memoryUsage.rss / 1024 / 1024).toFixed(2);
-//   console.log(`[USO DE RAM]: ${ramMB} MB`);
-// }, 10000);
+
+const sslOptions = {
+  key: fs.readFileSync(path.join(__dirname, 'ssl', 'key.pem')),
+  cert: fs.readFileSync(path.join(__dirname, 'ssl', 'cert.pem')),
+};
+
+// Cria o servidor HTTPS na porta 3000
+https.createServer(sslOptions, server).listen(3000, () => {
+  console.log(`Servidor HTTPS rodando em https://127.0.0.1`);
+  console.log(`JWT_SECRET está usando: ${JWT_SECRET}`);
+});
