@@ -16,10 +16,11 @@ Este projeto é uma API moderna de vendas feita com **Node.js** e **TypeScript**
 
 ```bash
 src/
-├── database/                   # Gerenciamento do banco de dados
-│   ├── database.db             # Arquivo do banco de dados MariaDB (exemplo)
+├── config/                   # Arquivos de configuração
+│   └── database.ts           # Conexão com o banco (MySQL/MariaDB)
+├── database/                   # Scripts e arquivos de banco                   │   ├── database.db             # Arquivo do banco de dados MariaDB (exemplo)
 │   ├── db.sql                  # Script SQL para criar as tabelas do banco
-│   └── db.ts                   # Configuração de conexão com o banco (MySQL/MariaDB)
+│   └── db.ts                   # Reexporta conexão (legacy)
 ├── helpers/                    # Funções utilitárias e scripts auxiliares
 │   ├── cpfHelper.ts            # Validação de CPF
 │   ├── dateUtils.ts            # Utilidades para formatação de datas
@@ -31,6 +32,12 @@ src/
 │   ├── checkAuth.ts            # Verifica autenticação do usuário
 │   ├── checkRole.ts            # Verifica nível de acesso do usuário
 │   └── errorHandler.ts         # Tratamento global de erros
+├── modules/                  # Módulos da aplicação
+│   └── users/                # Exemplo de módulo de usuários
+│       ├── routes.ts         # Rotas do módulo
+│       ├── controller.ts     # Controladores
+│       ├── service.ts        # Regras de negócio
+│       └── repository.ts     # Acesso a dados
 ├── routes/                     # Rotas da API separadas por funcionalidade
 │   ├── @init.ts                # Importa e inicializa todas as rotas
 │   ├── addEventResult.ts       # Adiciona resultados de eventos
@@ -57,7 +64,6 @@ src/
 │   ├── eventsVariations.ts     # Edita variações do evento
 │   ├── exportCsv.ts            # Exporta dados em formato CSV
 │   ├── importCsv.ts            # Importa dados a partir de um arquivo CSV
-│   ├── login.ts                # Login de usuário
 │   ├── logout.ts               # Logout de usuário
 │   ├── myContacts.ts           # Retorna contatos do usuário
 │   ├── newContact.ts           # Cria novo contato
@@ -94,7 +100,7 @@ yarn install
 ### 2. Configurar Banco de Dados
 
 - Execute o arquivo `db.sql` no seu banco MariaDB para criar as tabelas necessárias.
-- Configure o acesso ao banco em `src/database/db.ts` conforme suas credenciais.
+- Configure o acesso ao banco em `src/config/database.ts` conforme suas credenciais.
 
 ### 3. Configurar Cron para Reverter Estoque
 
