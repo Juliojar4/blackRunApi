@@ -17,18 +17,12 @@ const server = express();
 
 server.use(cookieParser());
 
-// server.use(
-//   cors({
-//     origin: process.env.FRONTEND_URL,
-//     credentials: true,
-//   })
-// );
-
-server.use(cors({
-  origin: true, 
-  credentials: true,
-}));
-
+server.use(
+  cors({
+    origin: process.env.FRONTEND_URL,
+    credentials: true,
+  })
+);
 
 server.use(express.static('public'));
 server.use(express.urlencoded({ extended: true }));
