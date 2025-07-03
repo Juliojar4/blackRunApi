@@ -43,7 +43,7 @@ async function migrarCeps() {
     database: 'blackrun',
   });
 
-  console.log('📂 Lendo arquivos SQL...');
+  console.log('Lendo arquivos SQL...');
   const [cidadeSQL, logradouroSQL] = await Promise.all([
     fs.readFile('./cidade.sql', 'utf8'),
     fs.readFile('./logradouro.sql', 'utf8')
@@ -116,11 +116,11 @@ async function migrarCeps() {
   }
 
   progressBar.stop();
-  console.log(`✅ Migração concluída. Total inseridos: ${inseridos}`);
+  console.log(`Migração concluída. Total inseridos: ${inseridos}`);
 
   await db.end();
 }
 
 migrarCeps().catch(err => {
-  console.error('❗ Erro na migração:', err);
+  console.error(' Erro na migração:', err);
 });
