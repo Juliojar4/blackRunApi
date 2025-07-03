@@ -38,8 +38,8 @@ const sslOptions = {
 };
 
 // 🚀 Sobe o servidor HTTPS na porta 443
-https.createServer(sslOptions, server).listen(443, () => {
-  console.log(`Servidor rodando em https://api.blackrunning.com.br`);
+https.createServer(sslOptions, server).listen(8443, () => {
+  console.log('API rodando em https://api.blackrunning.com.br:8443');
 });
 
 //codico de exibir a ram que api consome
